@@ -1,0 +1,3 @@
+3D modellar (.glb) shu papkaga qo'yiladi, so'ng: npm run optimize
+bmw_m5_e60.glb  ferrari.glb  lamborghini.glb  nexia.glb  cobalt.glb  s1000rr.glb
+Fayl bo'lmasa o'yin kod bilan yasalgan modelni ishlatadi.
