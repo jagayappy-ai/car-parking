@@ -2,8 +2,11 @@
 import { Vector3 } from 'three';
 import { SPAWN } from '../world/terrain';
 
-export const telemetry = {
-  position: new Vector3(SPAWN.x, 0, SPAWN.z),
+/** 2-o'yinchi birinchisidan shu masofada yonma-yon paydo bo'ladi. */
+export const SPAWN_GAP = 6;
+
+export const makeTelemetry = (player = 0) => ({
+  position: new Vector3(SPAWN.x + player * SPAWN_GAP, 0, SPAWN.z),
   speed: 0,
   rpm: 0,
   redline: 8000,
@@ -24,4 +27,16 @@ export const telemetry = {
   bump: 0,
   bumpId: 0,
   score: { total: 0, current: 0, mult: 1 },
-};
+  /** Ballon yeyilishi (0..1) va yorilish tartib raqami */
+  wear: [0, 0, 0, 0] as number[],
+  blowId: 0,
+  /** Drift rejimi: ochko hisoblanadimi, zona nomi, bonus matni */
+  scoring: false,
+  zone: '',
+  note: '',
+  best: 0,
+});
+
+/** [0] — 1-o'yinchi (telefon 1), [1] — 2-o'yinchi. */
+export const telemetries = [makeTelemetry(0), makeTelemetry(1)];
+export const telemetry = telemetries[0];

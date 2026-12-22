@@ -16,7 +16,14 @@ export function useVisual(spec: VehicleSpec, tune: Tuning) {
   }, [spec.file]);
 
   const scene = loaded?.file === spec.file ? loaded.scene : null;
-  const visual = useMemo(() => buildVisual(spec, scene), [spec, scene]);
-  useEffect(() => visual.setPaint(tune.color, tune.paint), [visual, tune.color, tune.paint]);
+  const { rims, rimSize, rimColor, disc, tireWidth } = tune;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const visual = useMemo(() => buildVisual(spec, scene, tune), [spec, scene, rims, rimSize, rimColor, disc, tireWidth]);
+  useEffect(() => {
+    visual.setPaint(tune.color, tune.paint);
+  }, [visual, tune.color, tune.paint]);
+  useEffect(() => {
+    visual.setCaliper(tune.caliper);
+  }, [visual, tune.caliper]);
   return visual;
 }

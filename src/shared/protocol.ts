@@ -1,7 +1,7 @@
 /** Telefon (pult) va noutbuk orasidagi xabarlar. */
-import type { CarId, Engine } from '../vehicles/specs';
+import type { CarId, Engine, Exhaust, Turbo } from '../vehicles/specs';
 
-export type PultCommand = 'camera' | 'pause' | 'gearUp' | 'gearDown' | 'selR' | 'selN' | 'selD' | 'reset' | 'garage';
+export type PultCommand = 'camera' | 'pause' | 'gearUp' | 'gearDown' | 'selR' | 'selN' | 'selD' | 'reset' | 'garage' | 'door';
 
 export type PultMsg =
   /** s — rul (-1..1), g/b — gaz va tormoz (0..1), h — qo'l tormozi, k — signal */
@@ -26,12 +26,14 @@ export interface Telemetry {
   /** urilish kuchi va tartib raqami; notekislik zarbasi */
   hit: number;
   hi: number;
+  /** ballon yorilishi tartib raqami */
+  bl: number;
   bm: number;
   bi: number;
 }
 
 export type HostMsg =
-  | { t: 'st'; driving: boolean; paused: boolean; manual: boolean; name: string; camera: string; car: CarId; engine: Engine; top: number }
+  | { t: 'st'; driving: boolean; paused: boolean; manual: boolean; name: string; camera: string; car: CarId; engine: Engine; exhaust: Exhaust; turbo: Turbo; top: number; doors: boolean }
   | Telemetry;
 
 export const peerIdFor = (code: string) => `uzdrift-${code}`;

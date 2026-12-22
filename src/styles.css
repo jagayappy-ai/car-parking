@@ -47,6 +47,7 @@ h2 { font-size: 16px; }
 .cars small { color: var(--muted); font-size: 12px; }
 .stats { margin-top: auto; }
 .stats div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+.credit { margin: 10px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .stats dt { color: var(--muted); }
 .field { display: block; }
 .segment { display: flex; }
@@ -59,7 +60,7 @@ h2 { font-size: 16px; }
 .swatches input { background: none; cursor: pointer; width: 56px; }
 input[type='range'] { width: 100%; accent-color: var(--accent); }
 .bottom { position: absolute; left: 328px; right: 328px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; }
-.bottom .segment button { min-width: 74px; background: var(--panel); }
+.bottom .segment button { min-width: 66px; background: var(--panel); }
 .bottom .segment button.on { background: var(--text); }
 .bottom .label { justify-content: center; }
 .hint { color: var(--muted); font-size: 13px; }
@@ -71,6 +72,14 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .actions { display: flex; flex-direction: column; gap: 8px; }
 .pair { display: flex; gap: 22px; align-items: center; }
 .pair .qr { background: #fff; padding: 4px; line-height: 0; }
+.pairs { display: flex; gap: 28px; }
+.lobby { max-width: 760px; }
+.lobby .pair { flex-direction: column; align-items: flex-start; gap: 10px; }
+.lobby .code { font-size: 38px; margin-bottom: 4px; }
+.pair.p2 .label { color: #ff8a3d; }
+.ok { color: #5fd38d; }
+.status { font-size: 20px; }
+.lobby .row { display: flex; gap: 12px; justify-content: flex-end; }
 .code { font-size: 52px; letter-spacing: 0.14em; line-height: 1.1; margin-bottom: 8px; }
 .url { font-size: 17px; margin: 4px 0 10px; user-select: text; word-break: break-all; }
 
@@ -139,3 +148,56 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .panel { width: 236px; padding: 12px; }
   .bottom { left: 264px; right: 264px; }
 }
+
+/* HUD: ballon holati, zona, rekord */
+.best { display: block; font-size: 13px; color: #d8d6d0; }
+.zone { position: absolute; top: 96px; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase; color: #e6e3dc; }
+.tires { position: absolute; left: 24px; bottom: 22px; width: 56px; height: 84px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 28px 18px; }
+.tires::before { content: ''; position: absolute; inset: 14px 15px; border: 1px solid rgba(230, 228, 223, 0.5); border-radius: 6px; }
+.tires i { position: relative; display: block; border: 1px solid rgba(230, 228, 223, 0.7); background: linear-gradient(to top, #6f9b5c calc(var(--w, 0) * -100% + 100%), rgba(0, 0, 0, 0.5) 0); border-radius: 2px; }
+.tires i.mid { background: linear-gradient(to top, #c9a227 calc(var(--w, 0) * -100% + 100%), rgba(0, 0, 0, 0.5) 0); }
+.tires i.bad { background: linear-gradient(to top, #bd4b32 calc(var(--w, 0) * -100% + 100%), rgba(0, 0, 0, 0.5) 0); }
+.tires i.blown { background: repeating-linear-gradient(45deg, #7a2a1c, #7a2a1c 3px, #1b1c1e 3px, #1b1c1e 6px); }
+
+/* Garaj: tablar, tezkor tugmalar, ballon yeyilishi */
+.panel.right { width: 320px; }
+.bottom { left: 348px; right: 348px; }
+.bottom .row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
+.bottom .row > button { min-width: 96px; background: var(--panel); }
+.bottom .row > button.on { background: var(--text); border-color: var(--text); color: #17181a; }
+.bottom button:disabled, .wide:disabled { opacity: 0.4; cursor: default; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 7px; font-size: 13px; color: var(--muted); }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.segment.wrap { flex-wrap: wrap; gap: 4px; }
+.segment.wrap button + button { border-left: 1px solid; }
+.wide { width: 100%; }
+.small { font-size: 12px; line-height: 1.4; }
+.cars button { padding: 6px 10px; }
+.cars strong { font-size: 15px; }
+.wear { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+.wear span { position: relative; height: 18px; border: 1px solid var(--line); background: #1a1b1d; overflow: hidden; }
+.wear i { position: absolute; inset: 0 auto 0 0; background: #5f8a50; }
+.wear .mid i { background: #b8932a; }
+.wear .bad i { background: #a8452f; }
+.wear .blown i { width: 100% !important; background: #5a2a22; }
+.wear em { position: absolute; inset: 0; font-style: normal; font-size: 11px; line-height: 17px; text-align: center; color: #eceae4; }
+@media (max-width: 1100px) { .panel.right { width: 250px; } .bottom { left: 270px; right: 270px; } }
+
+.crash { background: #121315; z-index: 50; }
+.crash .dialog { text-align: center; }
+.crash p { margin: 0; max-width: 460px; word-break: break-word; }
+
+.second select { width: 100%; background: #1c1e20; color: inherit; border: 1px solid var(--line); padding: 7px 8px; font: inherit; }
+.second { margin-top: 10px; }
+
+.hud.half { inset: 0 50% 0 0; }
+.hud.half.r { inset: 0 0 0 50%; }
+.hud.half .dash { right: 16px; bottom: 14px; width: 170px; }
+.hud.half .tires { left: 16px; bottom: 16px; transform: scale(0.8); transform-origin: left bottom; }
+.hud.half .score { right: 16px; top: 14px; transform: scale(0.85); transform-origin: right top; }
+.hud.half .combo { font-size: 20px; top: 16px; }
+.hud.half .zone { top: 70px; font-size: 13px; }
+.tag { position: absolute; top: 12px; left: 16px; padding: 3px 10px; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(0, 0, 0, 0.55); border-left: 3px solid #3d9bff; }
+.tag.p2 { border-left-color: #ff8a3d; }
+.split-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #0b0c0d; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); pointer-events: none; }

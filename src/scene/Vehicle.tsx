@@ -12,12 +12,17 @@ import { Group, Quaternion, SpotLight, Vector3 } from 'three';
 import { chassisShape, createPhysics, setMass, type DriveInput } from '../physics/vehicle';
 import type { Tuning, VehicleSpec } from '../vehicles/specs';
 import { useVisual } from '../model/useVisual';
+import { addDent, syncDamage, type DamageState } from '../model/patch';
 import { SPAWN, heightAt, surfaceAt } from '../world/terrain';
-import { telemetry } from '../game/telemetry';
+import { zoneAt } from '../world/arena';
+import { weather } from '../world/weather';
+import { sky } from '../world/sky';
+import { SPAWN_GAP, telemetries } from '../game/telemetry';
 import { DriftScore } from '../game/score';
-import { audio } from '../game/audio';
-import { pultInput } from '../host/net';
+import { audios } from '../game/audio';
+import { pultInputs } from '../host/net';
 import { useGame } from '../state/game';
+import { useSettings } from '../state/settings';
 import type { Effects3D } from './fx';
 
 interface Props {
@@ -25,44 +30,79 @@ interface Props {
   tune: Tuning;
   target: RefObject<Group | null>;
   fx: Effects3D;
+  /** 0 — 1-o'yinchi, 1 — 2-o'yinchi */
+  player?: number;
 }
 
 const UP = new Vector3(0, 1, 0);
 
-export function Vehicle({ spec, tune, target, fx }: Props) {
+export function Vehicle({ spec, tune, target, fx, player = 0 }: Props) {
+  const telemetry = telemetries[player];
+  const audio = audios[player];
+  const pultInput = pultInputs[player];
   const body = useRef<RapierRigidBody>(null);
   const lean = useRef<Group>(null);
   const { world, rapier } = useRapier();
-  const physics = useMemo(() => createPhysics(spec, tune), [spec, tune]);
+  const physics = useMemo(() => createPhysics(spec, tune, useSettings.getState().wear[spec.id]), [spec, tune]);
   const visual = useVisual(spec, tune);
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), [rapier]);
   const shape = useMemo(() => chassisShape(spec), [spec]);
   const score = useMemo(() => new DriftScore(), []);
+  const driftMode = useMemo(() => useSettings.getState().mode === 'drift', []);
+  const damage = useRef<DamageState>(useSettings.getState().damage[spec.id]);
   const state = useRef({
     input: { steer: 0, throttle: 0, brake: 0, hand: false } as DriveInput,
     flipped: 0,
-    resets: useGame.getState().resets,
+    resets: player ? useGame.getState().resets2 : useGame.getState().resets,
     lastCrash: 0,
     smoke: 0,
     weighed: null as RapierRigidBody | null,
     exhaust: 0,
     air: 0,
     compression: [0, 0, 0, 0],
+    blow: physics.blowId,
+    vel: new Vector3(),
+    best: useSettings.getState().best,
+    hud: 0,
+    steam: 0,
   });
   const beam = useMemo(() => {
-    const light = new SpotLight('#eef3ff', 60, 45, 0.55, 0.6, 1.6);
-    light.position.set(0, 0.75, -spec.length / 2 - 0.05);
-    light.target.position.set(0, 0.1, -spec.length / 2 - 12);
+    // Nur balandroq joylangan va masofa bilan so'nmaydi: yo'l 40-50 m gacha tekis yoritiladi.
+    const light = new SpotLight('#eef3ff', 0, 100, 0.75, 0.8, 0);
+    light.position.set(0, 1.4, -spec.length / 2 - 0.05);
+    light.target.position.set(0, 0, -spec.length / 2 - 26);
     return light;
   }, [spec]);
-  const spawn = useMemo<[number, number, number]>(() => [SPAWN.x, heightAt(SPAWN.x, SPAWN.z) + 0.05, SPAWN.z], []);
+  const spawn = useMemo<[number, number, number]>(() => [SPAWN.x + player * SPAWN_GAP, heightAt(SPAWN.x + player * SPAWN_GAP, SPAWN.z) + 0.05, SPAWN.z], [player]);
+
+  const beamPower = useRef(12);
+  const syncBeam = () => {
+    const [l, r] = damage.current.broken;
+    beamPower.current = l && r ? 0 : l || r ? 6 : 12;
+  };
 
   useEffect(() => {
     telemetry.position.set(...spawn);
     telemetry.score = { total: 0, current: 0, mult: 1 };
-    audio.setVehicle(spec, tune.engine);
+    telemetry.scoring = driftMode;
+    telemetry.best = state.current.best;
+    audio.setVehicle(spec, tune);
     return () => audio.setMuted(true);
-  }, [spec, tune.engine, spawn]);
+  }, [spec, tune, spawn, driftMode]);
+
+  // Ezilish va yoriqlar shaderga uzatiladi; ballon yeyilishi vaqti-vaqti bilan saqlanadi.
+  useEffect(() => {
+    syncDamage(damage.current, visual.u);
+    syncBeam();
+    const save = () => useSettings.getState().setWear(spec.id, [...physics.wear]);
+    const id = setInterval(save, 3000);
+    return () => {
+      clearInterval(id);
+      save();
+      if (driftMode && score.total > state.current.best) useSettings.getState().setBest(score.total);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [physics]);
 
   const reset = () => {
     const b = body.current!;
@@ -105,13 +145,18 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
       pultInput.select = '';
     }
 
-    const resets = useGame.getState().resets;
+    const resets = player ? useGame.getState().resets2 : useGame.getState().resets;
     if (resets !== s.resets) {
       s.resets = resets;
       reset();
     }
     physics.step(dt, world, b, ray, input, surfaceAt);
-    score.update(dt, physics.drifting, (Math.abs(physics.slipAngle) * 180) / Math.PI, physics.speed);
+    if (driftMode) {
+      const t0 = b.translation();
+      const zone = zoneAt(t0.x, t0.z);
+      telemetry.zone = zone?.name ?? '';
+      score.update(dt, physics.drifting, (physics.slipAngle * 180) / Math.PI, physics.speed, zone ? 2 : 1, physics.slipAngle);
+    }
 
     const r = b.rotation();
     const upY = 1 - 2 * (r.x * r.x + r.z * r.z);
@@ -123,10 +168,15 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
     }
   });
 
-  const tmp = useMemo(() => ({ a: new Vector3(), b: new Vector3(), along: new Vector3(), q: new Quaternion() }), []);
+  const tmp = useMemo(() => ({ a: new Vector3(), b: new Vector3(), c: new Vector3(), along: new Vector3(), q: new Quaternion() }), []);
 
   useFrame((_, rawDt) => {
-    const paused = useGame.getState().paused;
+    // Faralar kechasi va yomg'ir/qorong'ida kuchayadi, kunduzi deyarli sezilmaydi.
+    beam.intensity = beamPower.current * (0.1 + 2.2 * Math.max(sky.night, weather.wet * 0.35));
+    const game = useGame.getState();
+    const paused = game.paused;
+    const camMode = player ? game.camera2 : game.camera;
+    const doorsOpen = player ? game.doors2 : game.doors;
     const dt = Math.min(rawDt, 0.05);
     const group = target.current;
     const b = body.current;
@@ -144,15 +194,28 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
     telemetry.score.total = score.total;
     telemetry.score.current = Math.round(score.current);
     telemetry.score.mult = score.mult;
+    telemetry.note = driftMode ? score.noteVisible : '';
+    telemetry.wear = physics.wear;
+    if (driftMode && score.total > telemetry.best) telemetry.best = score.total;
 
     visual.setBrake(physics.braking || state.current.input.hand);
     if (lean.current) lean.current.rotation.z = -physics.lean;
+    const blownNow = physics.blown;
     for (const w of visual.wheels) {
-      const p = physics.wheels.find((o) => o.front === w.front && (spec.kind === 'bike' || o.left === w.left));
+      const idx = physics.wheels.findIndex((o) => o.front === w.front && (spec.kind === 'bike' || o.left === w.left));
+      const p = physics.wheels[idx];
       if (!p) continue;
-      w.pivot.position.y = w.baseY - physics.ride + (p.compression - physics.sag);
+      w.pivot.position.y = w.baseY - physics.ride + (p.compression - physics.sag) - (blownNow[idx] ? 0.035 : 0);
       w.pivot.rotation.set(-p.spin, -p.steer, 0, 'YXZ');
     }
+
+    // Eshiklar va salon
+    if (doorsOpen && physics.speed > 25) game.toggleDoors(false, player);
+    visual.setDoors(doorsOpen);
+    visual.tick(dt);
+    const inside = camMode === 'cockpit' && !paused;
+    visual.cockpit?.setInside(camMode === 'cockpit');
+    visual.cockpit?.update({ speed: physics.speed, rpm: physics.rpm, redline: physics.redline, gear: physics.gearLabel, steer: state.current.input.steer }, inside);
     if (paused) return;
 
     // Kuzov silkinishi
@@ -161,22 +224,60 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
       lean.current.position.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, 0);
     }
 
-    // Izlar va tutun
+    // Qattiq urilgandan keyin dvigatel qopqog'idan bug' chiqadi
+    if (state.current.steam > 0) {
+      state.current.steam -= dt;
+      if (state.current.steam > 0 && Math.random() < dt * 22) {
+        group.localToWorld(tmp.c.set((Math.random() - 0.5) * 0.5, spec.height * 0.62, -spec.length * 0.3));
+        tmp.a.set(0, 0, 0);
+        fx.smoke.emit(tmp.c, tmp.a, 0.34 * Math.min(1, state.current.steam / 3), 0.4);
+      }
+    }
+
+    // Izlar, tutun va suv changi
     const v = b.linvel();
     tmp.b.set(v.x, v.y, v.z);
     const s = state.current;
+    s.vel.copy(tmp.b);
     s.smoke += dt;
     const puff = s.smoke > 0.016;
     if (puff) s.smoke = 0;
+    const wet = weather.wet;
     physics.wheels.forEach((w, i) => {
+      if (puff && wet > 0.12 && w.grounded && w.asphalt && physics.speed > 22) {
+        tmp.c.copy(tmp.b).multiplyScalar(-0.5);
+        fx.spray.emit(w.contact, tmp.c, wet * Math.min(1, physics.speed / 90) * (w.front ? 0.7 : 1), 0.6);
+      }
+      if (puff && w.grounded && !w.asphalt && wet < 0.7 && physics.speed > 14 && Math.random() < 0.6) {
+        tmp.c.copy(tmp.b).multiplyScalar(0.3);
+        fx.dust.emit(w.contact, tmp.c, Math.min(1, physics.speed / 80) * (0.45 + 0.55 * Math.min(1, w.slip * 1.6)) * (1 - wet * 0.85), 1);
+      }
       if (!w.grounded || !w.asphalt || w.slip < 0.15) {
-        fx.skids.lift(i);
+        fx.skids.lift(i + player * 8);
         return;
       }
       tmp.along.copy(tmp.b);
       if (tmp.along.lengthSq() < 0.3) tmp.along.set(0, 0, -1).applyQuaternion(group.getWorldQuaternion(tmp.q));
-      fx.skids.add(i, w.contact, w.normal, tmp.along, spec.wheelWidth, Math.min(1, w.slip));
+      fx.skids.add(i + player * 8, w.contact, w.normal, tmp.along, spec.wheelWidth, Math.min(1, w.slip) * (1 - 0.5 * wet));
       if (puff && w.slip > 0.35) fx.smoke.emit(w.contact, tmp.b, Math.min(1, (w.slip - 0.15) * 2) * (w.front ? 0.35 : 1));
+    });
+
+    // Ballon yorilishi
+    if (physics.blowId !== s.blow) {
+      s.blow = physics.blowId;
+      const w = physics.wheels[physics.blowWheel];
+      audio.blowout();
+      telemetry.blowId++;
+      telemetry.shake = Math.max(telemetry.shake, 0.8);
+      if (w) {
+        fx.sparks.emit(w.contact, tmp.b, 26);
+        for (let k = 0; k < 12; k++) fx.smoke.emit(w.contact, tmp.b, 0.9);
+      }
+    }
+    // Yorilgan g'ildirak disk bilan yerga ishqalanib uchqun chiqaradi
+    blownNow.forEach((on, i) => {
+      const w = physics.wheels[i];
+      if (on && w.grounded && physics.speed > 8 && puff) fx.sparks.emit(w.contact, tmp.b, 1);
     });
 
     // Egzoz tutuni
@@ -214,10 +315,11 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
     } else s.air += dt;
     telemetry.slip = Math.min(1, slip);
     telemetry.grounded = grounded;
-    telemetry.abs = grounded && physics.speed > 30 && s.input.brake > 0.75;
-
+    telemetry.abs = physics.absActive;
 
     const scraping = performance.now() < telemetry.scrapeUntil;
+    const stockTurbo = spec.turbo ? Math.max(0, Math.min(1, (physics.rpm - 2300) / 3000)) * physics.throttle : 0;
+    audio.setRain(wet);
     audio.update({
       rpm: physics.rpm,
       redline: physics.redline,
@@ -225,11 +327,14 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
       speed: physics.speed,
       screech: physics.screech,
       scrape: scraping,
+      boost: Math.max(physics.boost, stockTurbo),
+      offroad: grounded ? physics.wheels.filter((w) => w.grounded && !w.asphalt).length / Math.max(1, physics.wheels.length) : 0,
     });
   }, -20);
 
   const onContactForce = (e: ContactForcePayload) => {
-    if (e.other.rigidBody?.isDynamic()) return;
+    const other = e.other.rigidBody;
+    if (other?.isDynamic() && !(other.userData as { car?: boolean } | undefined)?.car) return;
     if (Math.abs(e.maxForceDirection.y) > 0.65) return; // yerga tegish
     const impact = e.totalForceMagnitude / 60 / spec.mass; // m/s
     const s = state.current;
@@ -253,11 +358,42 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
       telemetry.hitId++;
       telemetry.shake = Math.min(1, 0.25 + strength / 9);
       if (found) fx.sparks.emit(point, tmp.a, Math.min(40, 8 + Math.round(strength * 4)));
+      if (found && impact > 1.7) fx.debris.emit(point, tmp.a, Math.min(40, 6 + Math.round(strength * 3)));
       if (impact > 1.8) score.reset();
+      if (impact > 4.2 && spec.kind === 'car') s.steam = Math.max(s.steam, 9 + impact);
+      if (found && spec.kind === 'car' && impact > 1.7) dent(point, strength);
     } else if (physics.speed > 12) {
       telemetry.scrapeUntil = now + 130;
       if (found) fx.sparks.emit(point, tmp.a, 2);
     }
+  };
+
+  /** Zarba nuqtasi va tezligiga qarab kuzovni ezadi, oyna yoriladi, chiroq sinadi. */
+  const dent = (world3: Vector3, strength: number) => {
+    const group = target.current;
+    if (!group) return;
+    group.updateWorldMatrix(true, false);
+    const local = group.worldToLocal(world3.clone());
+    local.y = Math.min(Math.max(local.y, 0.2), spec.height);
+    const quat = group.getWorldQuaternion(new Quaternion()).invert();
+    const heading = state.current.vel.clone().applyQuaternion(quat);
+    heading.y = 0;
+    const inward = new Vector3(-local.x, 0, -local.z).normalize();
+    const dir = inward.multiplyScalar(0.7);
+    if (heading.lengthSq() > 0.5) dir.addScaledVector(heading.normalize(), -0.3);
+    dir.normalize();
+    const depth = Math.min(0.42, 0.017 * strength ** 1.2);
+    const d: [number, number, number] = [dir.x * depth, dir.y * depth + (local.z < -0.4 ? depth * 0.5 : local.y > spec.height * 0.75 ? -depth * 0.6 : 0), dir.z * depth];
+    const next = addDent(
+      damage.current,
+      { p: [local.x, local.y, local.z], r: 0.38 + depth * 1.1, d },
+      strength > 3.4 ? Math.min(1, (strength - 2.2) / 5) : 0,
+      strength > 5 ? 1 : strength > 3.6 ? 0.6 : 0,
+    );
+    damage.current = next;
+    syncDamage(next, visual.u);
+    syncBeam();
+    useSettings.getState().setDamage(spec.id, next);
   };
 
   return (
@@ -266,6 +402,7 @@ export function Vehicle({ spec, tune, target, fx }: Props) {
       colliders={false}
       position={spawn}
       canSleep={false}
+      userData={{ car: true }}
       ccd
       angularDamping={0.1}
       onContactForce={onContactForce}

@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Ray, RigidBody, World } from '@dimforge/rapier3d-compat';
-import { BRAKES, ENGINE, TIRES, type Tuning, type VehicleSpec } from '../vehicles/specs';
+import { BRAKES, DISC, ENGINE, GEARING, TIRES, TURBO, turboFactor, type Tuning, type VehicleSpec } from '../vehicles/specs';
+import { weather } from '../world/weather';
 
 /**
  * Raycast osmali, o'z shinasi modeli bilan transport fizikasi.
@@ -32,6 +33,16 @@ export interface Wheel {
   omega: number;
   slip: number; // 0..1, tutun va izlar uchun
   steer: number;
+  /** Hisob-kitob oraliq qiymatlari (bir kadr ichida) */
+  fMax: number;
+  fDrive: number;
+  driveF: number;
+  wantF: number;
+  vLong: number;
+  vLat: number;
+  grip: number;
+  wf: Vector3;
+  wr: Vector3;
 }
 
 export const GRAVITY = 9.81;
@@ -40,6 +51,10 @@ const EXCLUDE = 4 | 8; // dinamik jismlar va sensorlar
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const approach = (v: number, target: number, step: number) => v + clamp(target - v, -step, step);
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 export class VehiclePhysics {
   readonly spec: VehicleSpec;
@@ -48,6 +63,7 @@ export class VehiclePhysics {
   readonly rest = 0.26;
   readonly sag: number;
   readonly ride: number;
+  readonly hz: number;
   readonly com: Vector3;
   readonly inertia: Vector3;
 
@@ -62,6 +78,15 @@ export class VehiclePhysics {
   screech = 0;
   grounded = 0;
   lean = 0; // faqat mototsikl
+  /** Ballon yeyilishi (0..1), 1 = yorilgan */
+  wear: number[] = [];
+  boost = 0;
+  absActive = false;
+  blowId = 0;
+  blowWheel = -1;
+  private prevSpeed = 0;
+  private accLong = 0;
+  private accLat = 0;
   protected shiftTimer = 0;
   protected steerAngle = 0;
 
@@ -77,14 +102,14 @@ export class VehiclePhysics {
   private b = new Vector3();
   private c = new Vector3();
   private wf = new Vector3();
-  private wr = new Vector3();
 
-  constructor(spec: VehicleSpec, tune: Tuning) {
+  constructor(spec: VehicleSpec, tune: Tuning, wear: number[] = []) {
     this.spec = spec;
     this.tune = tune;
     this.rpm = spec.idle;
     this.ride = tune.rideHeight / 100;
-    const omega = 2 * Math.PI * spec.springHz;
+    this.hz = spec.springHz * Math.sqrt(clamp(tune.stiffness, 0.5, 1.8));
+    const omega = 2 * Math.PI * this.hz;
     this.sag = GRAVITY / (omega * omega);
 
     const { mass, width, height, length, wheelbase } = spec;
@@ -122,9 +147,28 @@ export class VehiclePhysics {
           omega: 0,
           slip: 0,
           steer: 0,
+          fMax: 0,
+          fDrive: 0,
+          driveF: 0,
+          wantF: 0,
+          vLong: 0,
+          vLat: 0,
+          grip: 1,
+          wf: new Vector3(),
+          wr: new Vector3(),
         });
       }
     }
+    this.wear = this.wheels.map((_, i) => clamp(wear[i] ?? 0, 0, 1));
+  }
+
+  get blown() {
+    return this.wear.map((w) => w >= 1);
+  }
+
+  /** Garaj va HUD uchun ko'rsatiladigan quvvat ko'paytuvchisi */
+  get powerFactor() {
+    return ENGINE[this.tune.engine].power * (1 + (turboFactor(this.spec, this.tune) - 1) * this.boost);
   }
 
   shift(dir: number) {
@@ -161,7 +205,7 @@ export class VehiclePhysics {
 
   private ratio(gear: number) {
     if (gear === 0) return 0;
-    return (gear < 0 ? this.spec.reverse : this.spec.gears[gear - 1]) * this.spec.final;
+    return (gear < 0 ? this.spec.reverse : this.spec.gears[gear - 1]) * this.spec.final * GEARING[this.tune.gearing].final;
   }
 
   private roadRpm(gear: number) {
@@ -215,13 +259,16 @@ export class VehiclePhysics {
       }
     }
     this.rpm = clamp(this.rpm + (target - this.rpm) * Math.min(1, dt * 14), spec.idle, redline + 50);
+    const turbo = TURBO[tune.turbo];
+    const wanted = turbo.lag > 0 ? clamp((this.rpm - 2300) / 2400, 0, 1) * gas : 0;
+    this.boost += (wanted - this.boost) * Math.min(1, dt * (wanted > this.boost ? turbo.lag : 4));
     this.throttle = gas;
     this.braking = brake > 0.1;
 
     let force = 0;
     if (this.gear !== 0) {
       const dir = this.gear < 0 ? -1 : 1;
-      const torque = this.torqueAt(this.rpm) * ENGINE[tune.engine].power;
+      const torque = this.torqueAt(this.rpm) * this.powerFactor;
       // Aylanuvchi qismlar inersiyasi past uzatmalarda tezlanishni kamaytiradi.
       const inertiaLoss = 1.02 + 0.0006 * this.ratio(this.gear) ** 2;
       force = ((torque * this.ratio(this.gear) * 0.88) / spec.wheelRadius / inertiaLoss) * gas * dir;
@@ -264,12 +311,13 @@ export class VehiclePhysics {
     const v = Math.max(3, this.forwardSpeed);
     const tire = TIRES[this.tune.tires];
     // Tezlik oshgani sari to'liq rul tutish chegarasidan ko'p oshib ketmaydigan burchakka qisqaradi.
-    const limit = Math.min(0.62, Math.atan((this.spec.wheelbase * 11 * this.spec.grip) / (v * v)) + tire.peak);
+    const lock = 0.62 + 0.3 * clamp(this.tune.angleKit, 0, 1);
+    const limit = Math.min(lock, Math.atan((this.spec.wheelbase * 11 * this.spec.grip) / (v * v)) + tire.peak);
     let target = input.steer * limit;
     const beta = this.slipAngle;
     // Yordamchi kontr-rul: faqat oddiy burilishdagidan katta sirpanishda, silliq qo'shiladi.
     target += Math.sign(beta) * clamp(Math.abs(beta) - 0.1, 0, 0.65) * 1.15;
-    target = clamp(target, -0.72, 0.72);
+    target = clamp(target, -lock - 0.1, lock + 0.1);
     this.steerAngle = approach(this.steerAngle, target, dt * 3.6);
     return this.steerAngle;
   }
@@ -313,7 +361,7 @@ export class VehiclePhysics {
       const r = this.b.copy(w.contact).sub(this.comW);
       const pointVel = this.c.copy(this.ang).cross(r).add(this.vel);
       const vn = pointVel.dot(w.normal);
-      const wheelMass = w.k / (2 * Math.PI * spec.springHz) ** 2;
+      const wheelMass = w.k / (2 * Math.PI * this.hz) ** 2;
       const critical = 2 * Math.sqrt(w.k * wheelMass);
       let f = w.k * w.compression - (vn < 0 ? 0.55 : 0.75) * critical * vn;
       if (perAxle === 2) {
@@ -325,42 +373,119 @@ export class VehiclePhysics {
       this.impulse(body, this.a.copy(w.normal).multiplyScalar(w.load * dt), w.contact);
     }
 
-    // 2) Shinalar
-    const brakeTotal = brake * spec.mass * GRAVITY * BRAKES[tune.brakes].g;
+    // 2) Shinalar — Pacejka uslubidagi yon kuch, og'irlik ko'chishi, ho'l yo'l, yeyilish
+    const wet = weather.wet;
+    const hT = spec.comHeight;
+    const accLong = (this.forwardSpeed - this.prevSpeed) / Math.max(dt, 1e-3);
+    this.prevSpeed = this.forwardSpeed;
+    this.accLong += (clamp(accLong, -25, 25) - this.accLong) * Math.min(1, dt * 7);
+    this.accLat += (clamp(this.ang.dot(this.up) * this.forwardSpeed, -25, 25) - this.accLat) * Math.min(1, dt * 7);
+    const m = spec.mass * GRAVITY;
+    const transferLong = clamp((spec.mass * this.accLong * hT) / spec.wheelbase, -m * 0.3, m * 0.3) * 0.5;
+    const transferLat = bike ? 0 : clamp((spec.mass * this.accLat * hT) / spec.track, -m * 0.4, m * 0.4) * 0.5;
+    const nominal = m / this.wheels.length;
+    const brakeTotal = brake * m * BRAKES[tune.brakes].g * DISC[tune.disc].k * tune.brakeForce;
     const parked = input.throttle < 0.05 && input.brake < 0.05 && this.speed < 2;
+    const pressure = clamp(tune.pressure, 1.4, 3.2);
+    const pressK = 1 - 0.07 * ((pressure - 2.2) / 0.7) ** 2;
+    const widthK = 1 + tune.tireWidth / 420;
+    const peak = tire.peak * (1 + 0.28 * wet);
+    const C = 2 - (2 / Math.PI) * Math.asin(clamp(tire.slide, 0.5, 0.99));
+    const B = 1.98 / peak;
+    const E = -0.4;
     this.screech = 0;
-    for (const w of this.wheels) {
+    this.absActive = false;
+
+    // 2a) Har g'ildirak uchun tutish chegarasi va tezliklar
+    this.wheels.forEach((w, i) => {
       w.steer = w.front ? steer : 0;
+      w.fMax = w.fDrive = w.driveF = w.wantF = 0;
       if (!w.grounded) {
         w.slip = 0;
         w.omega *= 0.98;
         if (w.drive > 0 && this.throttle > 0.1) w.omega = (this.rpm / Math.max(1, this.ratio(this.gear))) * 0.105;
         w.spin += w.omega * dt;
-        continue;
+        return;
       }
       const surf = surface(w.contact.x, w.contact.z);
       w.asphalt = surf.asphalt;
+      const camber = Math.abs(tune.camber) * (w.front ? 1 : 0.6);
+      const camLat = 1 + 0.02 * Math.min(camber, 3.5) - 0.014 * Math.max(0, camber - 3.5);
+      const camLong = 1 - 0.011 * camber;
+      const worn = this.wear[i] >= 1 ? 0.38 : 1 - 0.36 * smooth(0.1, 1, this.wear[i]);
+      const surfGrip = surf.grip * (1 - (surf.asphalt ? 0.36 : 0.22) * wet);
       // Orqa shinalar biroz kengroq: tezlikda barqarorlik beradi.
-      const mu = spec.grip * surf.grip * (w.front ? tire.front : tire.rear * 1.08);
-      let load = Math.min(w.load, spec.mass * GRAVITY);
+      w.grip = spec.grip * surfGrip * (w.front ? tire.front : tire.rear * 1.08) * camLat * pressK * widthK * worn;
+      let load = clamp(w.load + (w.front ? -transferLong : transferLong) / perAxle + (w.left ? -1 : 1) * transferLat * (w.front ? spec.frontWeight : 1 - spec.frontWeight), w.load * 0.15, w.load * 2.4);
+      load = Math.min(load, m);
       // Mototsiklda gaz berilganda og'irlik orqa g'ildirakka o'tadi.
-      if (bike && !w.front) load = Math.max(load, spec.mass * GRAVITY * 0.8 * this.throttle);
-      const fMax = mu * load;
-      const fDrive = fMax * 1.12; // bo'ylama tutish yon tutishdan biroz yuqori
+      if (bike && !w.front) load = Math.max(load, m * 0.8 * this.throttle);
+      // Yuklama sezgirligi: ko'p yuklangan shina nisbatan kamroq tutadi.
+      w.fMax = w.grip * load * clamp(1 - 0.07 * (load / nominal - 1), 0.85, 1.1);
+      w.fDrive = (w.fMax * 1.12 * camLong) / camLat; // bo'ylama tutish yon tutishdan biroz yuqori
 
       this.wf.copy(this.fwd).applyAxisAngle(this.up, -w.steer);
       this.wf.addScaledVector(w.normal, -this.wf.dot(w.normal)).normalize();
-      this.wr.crossVectors(this.wf, w.normal);
+      w.wf.copy(this.wf);
+      w.wr.crossVectors(this.wf, w.normal);
       const r = this.b.copy(w.contact).sub(this.comW);
       const pointVel = this.c.copy(this.ang).cross(r).add(this.vel);
-      const vLong = pointVel.dot(this.wf);
-      const vLat = pointVel.dot(this.wr);
+      w.vLong = pointVel.dot(this.wf);
+      w.vLat = pointVel.dot(w.wr);
+    });
+
+    // 2b) Differensial: harakatlantiruvchi kuchni juft g'ildirak orasida taqsimlaydi
+    for (let k = 0; k < this.wheels.length; k += bike ? 1 : 2) {
+      const a = this.wheels[k];
+      const b2 = bike ? undefined : this.wheels[k + 1];
+      if (a.drive <= 0) continue;
+      if (!b2) {
+        a.wantF = a.driveF = engineForce * a.drive;
+        continue;
+      }
+      const T = engineForce * (a.drive + b2.drive);
+      const sign = Math.sign(T) || 1;
+      const half = Math.abs(T) / 2;
+      const capA = a.grounded ? a.fDrive * 0.93 : 0;
+      const capB = b2.grounded ? b2.fDrive * 0.93 : 0;
+      let ta = half;
+      let tb = half;
+      if (tune.diff === 'open') {
+        ta = tb = Math.min(half, Math.min(capA, capB));
+      } else if (tune.diff === 'lsd') {
+        const weakA = capA <= capB;
+        const tw = Math.min(half, weakA ? capA : capB);
+        const ts = Math.min(half * 2 - tw, weakA ? capB : capA, tw * 2.4 + half * 0.1);
+        ta = weakA ? tw : ts;
+        tb = weakA ? ts : tw;
+      }
+      a.wantF = half * sign;
+      b2.wantF = half * sign;
+      a.driveF = ta * sign;
+      b2.driveF = tb * sign;
+    }
+
+    // 2c) Kuchlarni qo'llash
+    const biasF = clamp(tune.brakeBias, 0.3, 0.85);
+    this.wheels.forEach((w, i) => {
+      if (!w.grounded) return;
+      const bikeWheel = bike;
+      const { fMax, fDrive, vLong, vLat } = w;
       const mLong = spec.mass / this.wheels.length;
       const dir = Math.sign(vLong);
+      const drive = w.driveF;
 
-      const drive = engineForce * w.drive;
-      const brakeShare = (w.front ? 0.62 : 0.38) / perAxle;
-      let resist = brakeTotal * brakeShare + load * 0.015;
+      let brakeF = brakeTotal * ((w.front ? biasF : 1 - biasF) / perAxle);
+      let lockedBrake = false;
+      const cap = fDrive * 0.95;
+      if (brakeF > cap) {
+        if (tune.abs) {
+          brakeF = cap;
+          if (input.brake > 0.7 && this.speed > 20) this.absActive = true;
+        } else if (Math.abs(vLong) > 2.5) lockedBrake = true;
+      }
+      const blown = this.wear[i] >= 1;
+      let resist = brakeF + (nominal * 0.015) * (1 + tune.tireWidth / 600) + (blown ? Math.min(w.load, nominal * 1.4) * 0.42 : 0);
       if (parked) resist += fMax;
       let fx = drive - dir * Math.min(resist, (Math.abs(vLong) * mLong) / dt * 0.8);
 
@@ -370,27 +495,34 @@ export class VehiclePhysics {
       if (locked) {
         fx = -dir * Math.min(fMax * 0.7, (Math.abs(vLong) * mLong) / dt);
         latScale = bike ? 0.5 : 0.42;
-      } else if (Math.abs(drive) > fDrive) {
+      } else if (lockedBrake) {
+        fx = -dir * Math.min(fDrive * 0.8, (Math.abs(vLong) * mLong) / dt);
+        latScale = 0.42;
+      } else if (Math.abs(w.wantF) > fDrive) {
         spinning = true;
-        fx = Math.sign(drive) * fDrive * 0.93;
+        fx = Math.sign(w.wantF) * fDrive * 0.93;
         latScale = tire.spin;
       } else {
         fx = clamp(fx, -fDrive, fDrive);
         latScale = Math.sqrt(Math.max(0.3, 1 - (fx / Math.max(1, fDrive)) ** 2 * 0.62));
       }
       // Mototsikl gaz ostida ham qiyalikda ushlab turadi (drift shinasi bundan mustasno).
-      if (bike && !locked) latScale = Math.max(latScale, tune.tires === 'drift' ? 0.45 : 0.82);
+      if (bikeWheel && !locked) latScale = Math.max(latScale, tune.tires === 'drift' ? 0.45 : 0.82);
       // Ataylab drift: rul keskin burilib, gaz to'liq bosilsa orqa yuritmada dum chiqadi.
       const flick = clamp((Math.abs(input.steer) - 0.55) / 0.4, 0, 1);
       if (!w.front && !bike && w.drive > 0 && this.throttle > 0.6 && this.speed > 25 && this.forwardSpeed > 0) {
-        latScale *= 1 - flick * (spec.drive === 'AWD' ? 0.14 : 0.3);
+        latScale *= 1 - flick * (spec.drive === 'AWD' ? 0.14 : 0.3) * (tune.diff === 'open' ? 1 : tune.diff === 'lsd' ? 1.1 : 1.2);
       }
       // Orqa yuritmada gaz bosib turilsa drift saqlanadi.
       if (!w.front && drive > 0 && this.throttle > 0.5 && Math.abs(this.slipAngle) > 0.2) latScale *= 0.82;
+      // Payvandlangan/LSD differensial past tezlikda burilishni qiyinlashtiradi.
+      if (!bike && w.drive > 0 && tune.diff !== 'open' && this.speed < 70) {
+        latScale *= 1 - (tune.diff === 'locked' ? 0.22 : 0.08) * Math.abs(input.steer) * (1 - this.speed / 70);
+      }
 
       const slip = Math.atan2(Math.abs(vLat), Math.max(Math.abs(vLong), 2));
-      const a = slip / tire.peak;
-      const shape = a <= 1 ? a : lerp(1, tire.slide, clamp((a - 1) / 2.5, 0, 1));
+      const x = B * slip;
+      const shape = Math.sin(C * Math.atan(x - E * (x - Math.atan(x))));
       // Bitta g'ildirakka to'g'ri keladigan effektiv massa: past tezlikda tebranishning oldini oladi.
       const lever = w.local.z - this.com.z;
       const mLat = 1 / (1 / spec.mass + (lever * lever) / this.inertia.y) / perAxle;
@@ -399,21 +531,32 @@ export class VehiclePhysics {
       // Kuchlarni massa markaziga yaqinroq balandlikda qo'yamiz — ag'darilib ketmaydi.
       const h = spec.comHeight + this.ride;
       this.applyPoint.copy(w.contact).addScaledVector(this.up, h * (bike ? 0.85 : 0.35));
-      this.impulse(body, this.a.copy(this.wf).multiplyScalar(fx * dt), this.applyPoint);
+      this.impulse(body, this.a.copy(w.wf).multiplyScalar(fx * dt), this.applyPoint);
       this.applyPoint.copy(w.contact).addScaledVector(this.up, h * (bike ? 1 : 0.68));
-      this.impulse(body, this.a.copy(this.wr).multiplyScalar(fy * dt), this.applyPoint);
+      this.impulse(body, this.a.copy(w.wr).multiplyScalar(fy * dt), this.applyPoint);
 
       // Ko'rinish: aylanish va sirpanish
-      w.omega = locked ? 0 : vLong / spec.wheelRadius + (spinning ? Math.sign(drive) * 35 : 0);
+      w.omega = locked || lockedBrake ? 0 : vLong / spec.wheelRadius + (spinning ? Math.sign(drive || w.wantF) * 35 : 0);
       w.spin += w.omega * dt;
       const moving = Math.hypot(vLong, vLat);
-      let s = clamp((slip - tire.peak * 1.35) / 0.3, 0, 1) * clamp((moving - 3) / 5, 0, 1);
+      let s = clamp((slip - peak * 1.35) / 0.3, 0, 1) * clamp((moving - 3) / 5, 0, 1);
       if (spinning) s = Math.max(s, 0.85);
-      if (locked && moving > 3) s = Math.max(s, 0.9);
-      if (brake > 0.5 && moving > 14 && tune.brakes === 'stock') s = Math.max(s, 0.45);
+      if ((locked || lockedBrake) && moving > 3) s = Math.max(s, 0.9);
+      if (blown && moving > 3) s = Math.max(s, 0.55);
       w.slip = s;
       if (w.asphalt) this.screech = Math.max(this.screech, s);
-    }
+
+      // Yeyilish: sirpanish energiyasi
+      if (!blown) {
+        const energy = s ** 1.35 * clamp(0.35 + moving / 22, 0, 1.6);
+        const rate = 0.0072 * tire.wear * (1 + 0.45 * Math.abs(pressure - 2.2)) * (w.asphalt ? 1 : 0.45);
+        this.wear[i] = Math.min(1, this.wear[i] + dt * rate * energy);
+        if (this.wear[i] >= 1) {
+          this.blowWheel = i;
+          this.blowId++;
+        }
+      }
+    });
 
     // 3) Havo qarshiligi va bosuvchi kuch
     const v = this.vel.length();
@@ -496,8 +639,8 @@ export class BikePhysics extends VehiclePhysics {
   }
 }
 
-export const createPhysics = (spec: VehicleSpec, tune: Tuning) =>
-  spec.kind === 'bike' ? new BikePhysics(spec, tune) : new VehiclePhysics(spec, tune);
+export const createPhysics = (spec: VehicleSpec, tune: Tuning, wear: number[] = []) =>
+  spec.kind === 'bike' ? new BikePhysics(spec, tune, wear) : new VehiclePhysics(spec, tune, wear);
 
 /** Kuzov kollayderi: RoundCuboid o'lchamlari va markaz balandligi. */
 export function chassisShape(spec: VehicleSpec) {

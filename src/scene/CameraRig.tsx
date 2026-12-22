@@ -2,12 +2,14 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { useGame } from '../state/game';
-import { telemetry } from '../game/telemetry';
+import { telemetries } from '../game/telemetry';
 import { heightAt } from '../world/terrain';
 import type { VehicleSpec } from '../vehicles/specs';
+import { cabinPoints } from '../model/cockpit';
 
 /** Orqadan kuzatuvchi, kapot, erkin va pauzadagi aylanma kamera. */
-export function CameraRig({ target, spec }: { target: RefObject<Group | null>; spec: VehicleSpec }) {
+export function CameraRig({ target, spec, player = 0, camera: own }: { target: RefObject<Group | null>; spec: VehicleSpec; player?: number; camera?: PerspectiveCamera }) {
+  const telemetry = telemetries[player];
   const gl = useThree((s) => s.gl);
   const rig = useRef({
     yaw: 0.6,
@@ -45,13 +47,16 @@ export function CameraRig({ target, spec }: { target: RefObject<Group | null>; s
     };
   }, [gl]);
 
-  useFrame(({ camera }, rawDt) => {
+  useFrame(({ camera: main }, rawDt) => {
+    const camera = own ?? main;
     const group = target.current;
     if (!group) return;
     const dt = Math.min(rawDt, 0.05);
     const r = rig.current;
     const { pos, fwd, q, want, look, move } = tmp.current;
-    const { camera: mode, paused } = useGame.getState();
+    const game = useGame.getState();
+    const mode = player ? game.camera2 : game.camera;
+    const paused = game.paused;
     group.getWorldPosition(pos);
     group.getWorldQuaternion(q);
     fwd.set(0, 0, -1).applyQuaternion(q);
@@ -71,7 +76,12 @@ export function CameraRig({ target, spec }: { target: RefObject<Group | null>; s
       cam.position.copy(want);
       look.copy(pos).y += 0.65;
       fov = 46;
-    } else if (mode === 'hood') {
+    } else if (mode === 'cockpit' && !bike) {
+      want.set(...cabinPoints(spec).eye).applyQuaternion(q).add(pos);
+      cam.position.copy(want);
+      look.copy(want).addScaledVector(fwd, 10);
+      fov = 74 + Math.min(10, speed * 0.04);
+    } else if (mode === 'hood' || mode === 'cockpit') {
       want.set(0, bike ? 1.3 : spec.height * 0.88, bike ? -0.35 : -spec.length * 0.1).applyQuaternion(q).add(pos);
       cam.position.copy(want);
       look.copy(want).addScaledVector(fwd, 10).y -= 0.55;
@@ -106,6 +116,11 @@ export function CameraRig({ target, spec }: { target: RefObject<Group | null>; s
       telemetry.shake *= Math.exp(-dt * 6);
     }
     cam.lookAt(look);
+    const near = mode === 'cockpit' && !paused && !bike ? 0.08 : 0.3;
+    if (cam.near !== near) {
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    }
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 5);
       cam.updateProjectionMatrix();

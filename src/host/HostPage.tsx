@@ -2,9 +2,9 @@ import { lazy, Suspense, useEffect } from 'react';
 import { CAMERA_LABEL, useGame } from '../state/game';
 import { useSettings } from '../state/settings';
 import { vehicleById } from '../vehicles/specs';
-import { telemetry } from '../game/telemetry';
-import { audio } from '../game/audio';
-import { hostSend, isDirect, pultInput, setCommandHandler, useLink } from './net';
+import { telemetries } from '../game/telemetry';
+import { audio, audios } from '../game/audio';
+import { hostSend, isDirect, pultInputs, setCommandHandler, useLink } from './net';
 import { Garage } from './ui/Garage';
 import { Lobby } from './ui/Lobby';
 import { Hud } from './ui/Hud';
@@ -17,31 +17,45 @@ const GarageScene = lazy(() => import('../scene/GarageScene'));
 function sendState() {
   const g = useGame.getState();
   const s = useSettings.getState();
-  hostSend({
-    t: 'st',
-    driving: g.phase === 'drive',
-    paused: g.paused,
-    manual: s.tunings[s.car].gearbox === 'manual',
-    name: vehicleById(s.car).name,
-    camera: CAMERA_LABEL[g.camera],
-    car: s.car,
-    engine: s.tunings[s.car].engine,
-    top: s.tunings[s.car].topSpeed,
-  });
+  for (const p of [0, 1]) {
+    const id = p ? s.car2 : s.car;
+    hostSend(
+      {
+        t: 'st',
+        driving: g.phase === 'drive',
+        paused: g.paused,
+        manual: s.tunings[id].gearbox === 'manual',
+        name: vehicleById(id).name,
+        camera: CAMERA_LABEL[p ? g.camera2 : g.camera],
+        car: id,
+        engine: s.tunings[id].engine,
+        exhaust: s.tunings[id].exhaust,
+        turbo: s.tunings[id].turbo,
+        doors: p ? g.doors2 : g.doors,
+        top: s.tunings[id].topSpeed,
+      },
+      p,
+    );
+  }
 }
 
 export default function HostPage() {
   const phase = useGame((s) => s.phase);
   const linked = useLink((s) => s.linked);
+  const two = useLink((s) => s.linked2);
 
   useEffect(() => {
-    setCommandHandler((c) => {
+    setCommandHandler((c, p) => {
       const g = useGame.getState();
+      if (c === 'door') {
+        g.toggleDoors(undefined, p);
+        return;
+      }
       if (g.phase !== 'drive') return;
-      if (c === 'camera') g.nextCamera();
+      if (c === 'camera') g.nextCamera(p);
       else if (c === 'pause') g.setPaused(!g.paused);
-      else if (c === 'reset') g.requestReset();
-      else if (c === 'garage') g.setPhase('garage');
+      else if (c === 'reset') g.requestReset(p);
+      else if (c === 'garage' && p === 0) g.setPhase('garage');
     });
     const unsubscribe = [useGame.subscribe(sendState), useLink.subscribe(sendState)];
     const state = setInterval(sendState, 1000);
@@ -52,30 +66,40 @@ export default function HostPage() {
       frame = requestAnimationFrame(stream);
       const g = useGame.getState();
       if (g.phase !== 'drive') return;
-      audio.setHorn(!g.paused && pultInput.horn === 1 && performance.now() - pultInput.at < 900);
-      if (now - sent < (isDirect() ? 15 : 50)) return;
+      for (const p of [0, 1]) {
+        const input = pultInputs[p];
+        audios[p].setHorn(!g.paused && input.horn === 1 && performance.now() - input.at < 900);
+      }
+      if (now - sent < (isDirect() && isDirect(1) ? 15 : 50)) return;
       sent = now;
-      hostSend({
-        t: 'tm',
-        v: Math.round(telemetry.speed),
-        g: telemetry.gear,
-        rpm: Math.round(telemetry.rpm),
-        redline: telemetry.redline,
-        d: telemetry.score.current,
-        total: telemetry.score.total,
-        sl: Math.round(telemetry.slip * 100) / 100,
-        sc: Math.round(telemetry.screech * 100) / 100,
-        gr: telemetry.grounded ? 1 : 0,
-        abs: telemetry.abs ? 1 : 0,
-        hit: Math.round(telemetry.hit * 10) / 10,
-        hi: telemetry.hitId,
-        bm: Math.round(telemetry.bump * 100) / 100,
-        bi: telemetry.bumpId,
-      });
+      for (const p of [0, 1]) {
+        const telemetry = telemetries[p];
+        hostSend(
+          {
+            t: 'tm',
+            v: Math.round(telemetry.speed),
+            g: telemetry.gear,
+            rpm: Math.round(telemetry.rpm),
+            redline: telemetry.redline,
+            d: telemetry.score.current,
+            total: telemetry.score.total,
+            sl: Math.round(telemetry.slip * 100) / 100,
+            sc: Math.round(telemetry.screech * 100) / 100,
+            gr: telemetry.grounded ? 1 : 0,
+            abs: telemetry.abs ? 1 : 0,
+            hit: Math.round(telemetry.hit * 10) / 10,
+            hi: telemetry.hitId,
+            bl: telemetry.blowId,
+            bm: Math.round(telemetry.bump * 100) / 100,
+            bi: telemetry.bumpId,
+          },
+          p,
+        );
+      }
     };
     frame = requestAnimationFrame(stream);
     // Ovoz faqat foydalanuvchi bosgandan keyin yoqiladi.
-    const unlock = () => audio.unlock();
+    const unlock = () => audios.forEach((a) => a.unlock());
     window.addEventListener('pointerdown', unlock);
     return () => {
       unsubscribe.forEach((u) => u());
@@ -90,11 +114,10 @@ export default function HostPage() {
     if (phase === 'lobby') void loadGame();
   }, [phase]);
 
-  // Telefon ulanishi bilan o'yin boshlanadi; uzilsa pauza.
+  // O'yinni Lobby boshlaydi; 1-telefon uzilsa pauza.
   useEffect(() => {
     const g = useGame.getState();
-    if (linked && g.phase === 'lobby') g.setPhase('drive');
-    else if (g.phase === 'drive') g.setPaused(!linked);
+    if (g.phase === 'drive') g.setPaused(!linked);
     if (!linked) audio.setMuted(true);
   }, [linked]);
 
@@ -107,7 +130,9 @@ export default function HostPage() {
       {phase === 'lobby' && <Lobby />}
       {phase === 'drive' && (
         <>
-          <Hud />
+          <Hud half={two} />
+          {two && <Hud player={1} half />}
+          {two && <div className="split-line" />}
           <PauseMenu />
         </>
       )}

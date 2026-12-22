@@ -14,7 +14,7 @@ type Controls = { steer: number; gas: number; brake: number; hand: 0 | 1; horn: 
 const STATUS: Record<ClientStatus, string> = { connecting: 'Ulanmoqda…', linked: 'Ulandi', retry: 'Qayta ulanmoqda…' };
 const SOUND_KEY = 'pult-ovoz';
 
-function Drive({ code }: { code: string }) {
+function Drive({ code, player }: { code: string; player: number }) {
   const [status, setStatus] = useState<ClientStatus>('connecting');
   const [host, setHost] = useState<HostState>();
   const [sensor, setSensor] = useState(true);
@@ -75,14 +75,14 @@ function Drive({ code }: { code: string }) {
       if (drift.current) drift.current.textContent = m.d > 0 ? `+${m.d}` : `${m.total}`;
       if (m.g !== shownGear) setGear((shownGear = m.g));
       haptics.update(m, controls.current.brake);
-      const key = `${state.car}:${state.engine}`;
+      const key = `${state.car}:${state.engine}:${state.exhaust}:${state.turbo}`;
       if (live.current.vehicle !== key) {
         live.current.vehicle = key;
-        audio.setVehicle(vehicleById(state.car), state.engine);
+        audio.setVehicle(vehicleById(state.car), state);
       }
       audio.setMuted(!live.current.sound);
       audio.setHorn(controls.current.horn === 1);
-      audio.update({ rpm: m.rpm, redline: m.redline, throttle: controls.current.gas, speed: m.v, screech: m.sc, scrape: false });
+      audio.update({ rpm: m.rpm, redline: m.redline, throttle: controls.current.gas, speed: m.v, screech: m.sc, scrape: false, boost: m.v > 20 ? controls.current.gas * Math.min(1, m.rpm / m.redline) : 0 });
     };
     client.current = createClient(code, onMessage, setStatus);
 
@@ -146,7 +146,7 @@ function Drive({ code }: { code: string }) {
     <div ref={root} className="pult" onContextMenu={(e) => e.preventDefault()} onPointerDown={() => audio.unlock()}>
       <header>
         <span className={`dot ${status}`} />
-        <span className="who">{status === 'linked' ? (host?.name ?? STATUS.linked) : STATUS[status]}</span>
+        <span className="who">{player === 2 ? '2-o‘yinchi · ' : ''}{status === 'linked' ? (host?.name ?? STATUS.linked) : STATUS[status]}</span>
         <button
           className="horn"
           onPointerDown={() => input('horn', 1)}
@@ -156,6 +156,7 @@ function Drive({ code }: { code: string }) {
         >
           Signal
         </button>
+        <button onClick={() => command('door')}>Eshik</button>
         <button onClick={() => command('camera')}>Kamera</button>
         <button onClick={toggleSound}>Ovoz: {sound ? 'yoniq' : 'o‘chiq'}</button>
         <button onClick={() => (tilt.current.zero = tilt.current.angle)}>Kalibrlash</button>
@@ -249,11 +250,11 @@ export default function PultPage() {
     if (ok) setStarted(true);
   };
 
-  if (started) return <Drive code={code} />;
+  if (started) return <Drive code={code} player={params.get('p') === '2' ? 2 : 1} />;
 
   return (
     <div className="join">
-      <h1>Pult</h1>
+      <h1>Pult{params.get('p') === '2' ? ' · 2-o‘yinchi' : ''}</h1>
       <label>
         <span className="label">Noutbukdagi 6 xonali kod</span>
         <input inputMode="numeric" autoComplete="off" value={code} placeholder="000000" onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />

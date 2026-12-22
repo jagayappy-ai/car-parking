@@ -1,7 +1,10 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, MeshReflectorMaterial } from '@react-three/drei';
-import { Group, PCFShadowMap } from 'three';
+import { Group, PCFShadowMap, Vector3 } from 'three';
+import { useGame } from '../state/game';
+import { syncDamage } from '../model/patch';
+import { cabinPoints } from '../model/cockpit';
 import { useSettings } from '../state/settings';
 import { vehicleById } from '../vehicles/specs';
 import { useVisual } from '../model/useVisual';
@@ -15,6 +18,16 @@ function Turntable() {
   const group = useRef<Group>(null);
   const gl = useThree((s) => s.gl);
   const spin = useRef({ drag: false, speed: 0.28 });
+  const damage = useSettings((s) => s.damage[s.car]);
+  const eye = useRef(new Vector3());
+
+  useEffect(() => {
+    if (damage) syncDamage(damage, visual.u);
+  }, [damage, car, visual]);
+  useEffect(() => () => useGame.getState().setInside(false), []);
+  useEffect(() => {
+    useGame.setState({ doors: false });
+  }, [car]);
 
   useEffect(() => {
     const el = gl.domElement;
@@ -33,7 +46,32 @@ function Turntable() {
     };
   }, [gl]);
 
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, clock }, dt) => {
+    const g = useGame.getState();
+    visual.setDoors(g.doors);
+    visual.tick(dt);
+    const inside = g.inside && spec.kind === 'car' && !!visual.cockpit;
+    visual.cockpit?.setInside(inside);
+    if (visual.cockpit) {
+      const s = Math.sin(clock.elapsedTime * 0.8) * 0.35;
+      visual.cockpit.update({ speed: 0, rpm: 900, redline: spec.redline ?? 7000, gear: 'N', steer: s }, inside);
+    }
+    const cam = camera as import('three').PerspectiveCamera;
+    const near = inside ? 0.08 : 0.1;
+    const fov = inside ? 72 : 34;
+    if (cam.near !== near || cam.fov !== fov) {
+      cam.near = near;
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    if (inside && group.current) {
+      group.current.rotation.y = 0;
+      const [ex, ey, ez] = cabinPoints(spec).eye;
+      eye.current.set(ex, ey + tune.rideHeight / 100, ez);
+      camera.position.copy(eye.current);
+      camera.lookAt(eye.current.x + Math.sin(clock.elapsedTime * 0.25) * 0.5, eye.current.y - 0.12, eye.current.z - 3);
+      return;
+    }
     if (group.current && !spin.current.drag) group.current.rotation.y += dt * spin.current.speed;
     const zoom = spec.kind === 'bike' ? 0.58 : 1;
     const aspect = gl.domElement.width / gl.domElement.height;
@@ -59,7 +97,7 @@ export default function GarageScene() {
       <fog attach="fog" args={['#17181a', 12, 26]} />
       <Suspense fallback={null}>
         <Turntable />
-        <EnvMap preset="warehouse" />
+        <EnvMap name="studio" intensity={0.8} />
       </Suspense>
       <spotLight position={[4, 7, 3]} angle={0.6} penumbra={0.8} intensity={90} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} />
       <spotLight position={[-6, 4, -4]} angle={0.7} penumbra={1} intensity={45} color="#b9c8dd" />

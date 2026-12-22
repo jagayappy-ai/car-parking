@@ -15,13 +15,13 @@ import sharp from 'sharp';
 const DIR = 'public/models';
 const ORIGINAL = `${DIR}/original`;
 const BUDGET = 300_000;
-const LENGTHS = { bmw_m5_e60: 4.86, ferrari: 4.61, lamborghini: 4.46, nexia: 4.48, cobalt: 4.48, s1000rr: 2.07 };
+const LENGTHS = { bmw_m5_e60: 4.86, bmw_m5_f10: 4.98, ferrari: 4.61, lamborghini: 4.46, nexia: 4.48, cobalt: 4.48, s1000rr: 2.07, bmw_m3_e92: 4.58, toyota_mark2: 4.735, toyota_chaser: 4.69, nissan_280sx: 4.52 };
 const WHEEL = /pneu|tyre|tire|wheel|roue|jante|(^|[^a-z])rim/i;
 const NOT_WHEEL = /steer|volant|brembo|calip|arch|spare/i;
 
 const slug = (name) => {
   const n = name.toLowerCase();
-  const known = [['m5', 'bmw_m5_e60'], ['ferrari', 'ferrari'], ['lambo', 'lamborghini'], ['huracan', 'lamborghini'], ['nexia', 'nexia'], ['cobalt', 'cobalt'], ['s1000', 's1000rr']];
+  const known = [['e92', 'bmw_m3_e92'], ['m3', 'bmw_m3_e92'], ['mark', 'toyota_mark2'], ['chaser', 'toyota_chaser'], ['280sx', 'nissan_280sx'], ['180sx', 'nissan_280sx'], ['s13', 'nissan_280sx'], ['silvia', 'nissan_280sx'], ['f10', 'bmw_m5_f10'], ['e60', 'bmw_m5_e60'], ['m5', 'bmw_m5_e60'], ['ferrari', 'ferrari'], ['lambo', 'lamborghini'], ['huracan', 'lamborghini'], ['nexia', 'nexia'], ['cobalt', 'cobalt'], ['s1000', 's1000rr']];
   return known.find(([k]) => n.includes(k))?.[1] ?? n.replace(/\.glb$/, '').trim().replace(/\W+/g, '_');
 };
 
@@ -203,7 +203,7 @@ function tag(doc, parts) {
     let kind = '';
     if (/rouge|red_?glass|tail_?light|stop_?light/i.test(name)) kind = 'tail';
     else if (/verre|glass|window|windshield|vitre/i.test(name)) kind = 'glass';
-    else if (/lumiere_?blanc|headlight|drl/i.test(name) || (/^material(\.\d+)?$/i.test(name) && bounds(list).max[2] < -0.3 * length)) kind = 'head';
+    else if (/lumiere_?blanc|head_?light|drl/i.test(name) || (/^material(\.\d+)?$/i.test(name) && bounds(list).max[2] < -0.3 * length)) kind = 'head';
     else if (/carosserie|paint|body|kuzov|coat/i.test(name)) kind = 'paint';
     if (kind) material.setName(`${kind}::${name}`);
   }

@@ -1,6 +1,6 @@
-/** Lamborghini Huracán, Daewoo Nexia, Chevrolet Cobalt (va zaxira sedan) kod bilan. Oldi -Z. */
+/** Kod bilan yasalgan mashinalar: Huracán, Nexia, Cobalt, Mark II, Chaser, 280SX, M3. Oldi -Z. */
 import { BoxGeometry, CylinderGeometry, Group, Material, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
-import type { VehicleSpec } from '../vehicles/specs';
+import type { RimId, VehicleSpec } from '../vehicles/specs';
 import { add, addLoft, makeWheel, mat, plate, sample, tube, type RimStyle } from './parts';
 import type { VisualWheel } from './visual';
 
@@ -16,7 +16,6 @@ interface Body {
   cPillar: number;
   head: [number, number];
   tail: [number, number, number];
-  doors: number[];
 }
 
 const NEXIA: Body = {
@@ -32,7 +31,6 @@ const NEXIA: Body = {
   cPillar: 0.17,
   head: [0.27, 0.62],
   tail: [0.29, 0.78, 0.24],
-  doors: [-0.17, 0.035, 0.2],
 };
 
 const COBALT: Body = {
@@ -48,8 +46,62 @@ const COBALT: Body = {
   cPillar: 0.2,
   head: [0.265, 0.7],
   tail: [0.29, 0.9, 0.2],
-  doors: [-0.18, 0.04, 0.22],
 };
+
+const MARK2: Body = {
+  rim: 'multi',
+  body: [
+    [-0.5, 0.31, 0.57, 0.67, 0.8], [-0.475, 0.24, 0.64, 0.73, 0.9], [-0.4, 0.21, 0.71, 0.79, 0.97], [-0.22, 0.2, 0.84, 0.92, 1],
+    [0, 0.2, 0.87, 0.95, 1], [0.27, 0.2, 0.92, 1.0, 1], [0.4, 0.22, 0.94, 1.02, 0.985], [0.48, 0.29, 0.92, 1.0, 0.93], [0.5, 0.35, 0.86, 0.95, 0.88],
+  ],
+  cabin: [[-0.2, 0.94, 0.89, 0.8], [-0.135, 1.13, 0.87, 0.74], [-0.04, 1.33, 0.85, 0.68], [0.06, 1.395, 0.85, 0.68], [0.15, 1.37, 0.85, 0.68], [0.25, 1.22, 0.86, 0.7], [0.33, 1.02, 0.87, 0.76]],
+  belt: [[-0.21, 0.92], [0, 0.95], [0.33, 1.0]],
+  roof: [-0.03, 0.15],
+  bPillar: 0.02,
+  cPillar: 0.17,
+  head: [0.3, 0.64],
+  tail: [0.3, 0.8, 0.22],
+};
+
+const CHASER: Body = {
+  ...MARK2,
+  body: [
+    [-0.5, 0.3, 0.56, 0.66, 0.8], [-0.475, 0.23, 0.63, 0.72, 0.9], [-0.4, 0.2, 0.7, 0.78, 0.97], [-0.22, 0.2, 0.83, 0.91, 1],
+    [0, 0.2, 0.86, 0.94, 1], [0.27, 0.2, 0.9, 0.98, 1], [0.4, 0.22, 0.92, 1.0, 0.985], [0.48, 0.28, 0.9, 0.98, 0.93], [0.5, 0.34, 0.85, 0.94, 0.88],
+  ],
+  cabin: [[-0.2, 0.93, 0.89, 0.8], [-0.135, 1.12, 0.87, 0.74], [-0.04, 1.32, 0.85, 0.68], [0.06, 1.39, 0.85, 0.68], [0.15, 1.365, 0.85, 0.68], [0.25, 1.2, 0.86, 0.7], [0.33, 1.0, 0.87, 0.76]],
+  belt: [[-0.21, 0.91], [0, 0.94], [0.33, 0.98]],
+};
+
+const S13: Body = {
+  rim: 'twin',
+  body: [
+    [-0.5, 0.27, 0.5, 0.58, 0.78], [-0.48, 0.2, 0.57, 0.64, 0.9], [-0.4, 0.19, 0.64, 0.7, 0.97], [-0.2, 0.19, 0.74, 0.8, 1],
+    [0, 0.19, 0.78, 0.86, 1], [0.28, 0.19, 0.84, 0.93, 1], [0.42, 0.21, 0.88, 0.97, 0.98], [0.49, 0.28, 0.84, 0.94, 0.92], [0.5, 0.34, 0.8, 0.9, 0.86],
+  ],
+  cabin: [[-0.185, 0.8, 0.9, 0.82], [-0.12, 1.0, 0.88, 0.76], [-0.03, 1.2, 0.86, 0.7], [0.07, 1.29, 0.85, 0.68], [0.17, 1.27, 0.85, 0.68], [0.27, 1.16, 0.86, 0.7], [0.37, 0.98, 0.87, 0.78]],
+  belt: [[-0.19, 0.78], [0, 0.82], [0.37, 0.92]],
+  roof: [-0.03, 0.25],
+  cPillar: 0.3,
+  head: [0.3, 0.52],
+  tail: [0.3, 0.76, 0.3],
+};
+
+const M3: Body = {
+  rim: 'y',
+  body: [
+    [-0.5, 0.3, 0.58, 0.67, 0.82], [-0.475, 0.23, 0.66, 0.74, 0.92], [-0.4, 0.2, 0.74, 0.8, 0.98], [-0.2, 0.19, 0.86, 0.91, 1],
+    [0, 0.19, 0.9, 0.97, 1], [0.28, 0.19, 0.93, 1.0, 1], [0.4, 0.22, 0.94, 1.02, 0.98], [0.48, 0.28, 0.9, 1.0, 0.93], [0.5, 0.34, 0.84, 0.95, 0.88],
+  ],
+  cabin: [[-0.2, 0.98, 0.89, 0.81], [-0.13, 1.16, 0.87, 0.74], [-0.03, 1.34, 0.86, 0.69], [0.06, 1.42, 0.86, 0.69], [0.15, 1.4, 0.86, 0.69], [0.24, 1.28, 0.87, 0.72], [0.32, 1.1, 0.88, 0.77]],
+  belt: [[-0.21, 0.96], [0, 0.99], [0.33, 1.05]],
+  roof: [-0.02, 0.14],
+  cPillar: 0.2,
+  head: [0.31, 0.66],
+  tail: [0.3, 0.84, 0.24],
+};
+
+const SHAPES: Partial<Record<VehicleSpec['id'], Body>> = { nexia: NEXIA, cobalt: COBALT, mark2: MARK2, chaser: CHASER, s13: S13, m3: M3 };
 
 const HURACAN: Body = {
   rim: 'y',
@@ -63,12 +115,21 @@ const HURACAN: Body = {
   cPillar: 0.13,
   head: [0.32, 0.43],
   tail: [0.29, 0.74, 0.32],
-  doors: [-0.16, 0.13],
 };
 
-export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: MeshStandardMaterial) {
-  const shape = spec.style === 'super' ? HURACAN : spec.id === 'cobalt' ? COBALT : NEXIA;
+export interface CarOptions {
+  rims: RimId;
+  rimSize: number;
+  rimColor: string;
+  disc: number;
+  tireWidth: number;
+  caliper: Material;
+}
+
+export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: MeshStandardMaterial, opts: CarOptions) {
+  const shape = spec.style === 'super' ? HURACAN : (SHAPES[spec.id] ?? NEXIA);
   const sporty = shape === HURACAN;
+  const jp = shape === MARK2 || shape === CHASER || shape === S13 || shape === M3;
   const { length: L, width: W, wheelbase: WB, wheelRadius: r } = spec;
   const half = W / 2;
   const root = new Group();
@@ -166,13 +227,11 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
     add(root, plate([[-0.22, -0.2], [0.22, -0.2], [0.17, 0.2], [-0.17, 0.2]], 0.1, 0.035), mat.seat, side * half * 0.4, seatY - 0.02, 0.22).rotation.x = 0.18;
     add(root, new SphereGeometry(0.09, 16, 12).scale(1.2, 1, 0.7), mat.seat, side * half * 0.4, seatY + 0.22, 0.27);
   }
-  add(root, new BoxGeometry(W * 0.72, 0.09, 0.28), mat.trim, 0, seatY - 0.01, z0 + 0.3);
-  add(root, new TorusGeometry(0.16, 0.022, 10, 32), mat.trim, -half * 0.4, seatY + 0.03, z0 + 0.52).rotation.x = -0.35;
 
   // Eshik chiziqlari, tutqichlar, ko'zgular, g'ildirak ravoqlari
   for (const side of [-1, 1]) {
     const line = (pts: number[][]) => add(root, tube(pts.map(([z, y]) => [side * (surfaceX(z, y) + 0.002), y, z]), 0.0045, 48), mat.trim);
-    shape.doors.forEach((d, i) => {
+    spec.doors.forEach((d, i) => {
       const z = d * L;
       const bottom = Math.max(at(z).bottom + 0.1, archY(z) + 0.06);
       const top = at(z).shoulder - 0.03;
@@ -183,8 +242,8 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
         add(root, new BoxGeometry(0.025, 0.028, 0.14), sporty ? mat.trim : paint, side * (surfaceX(hz, hy) + 0.006), hy, hz);
       }
     });
-    const first = shape.doors[0] * L;
-    const last = shape.doors[shape.doors.length - 1] * L;
+    const first = spec.doors[0] * L;
+    const last = spec.doors[spec.doors.length - 1] * L;
     line([0, 0.25, 0.5, 0.75, 1].map((t) => {
       const z = first + (last - first) * t;
       return [z, at(z).bottom + 0.11];
@@ -239,6 +298,54 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
       add(root, tube([on(-0.16, -0.09), on(0.02, -0.04), on(0.17, 0.13)], 0.012), mat.trim);
       add(root, tube([[side * (tx * W - 0.17), ty, tail + 0.025], [side * (tx * W + 0.1), ty, tail + 0.025], [side * (tx * W + 0.19), ty + 0.06, tail]], 0.018), brake);
       add(root, tube([[side * (tx * W - 0.02), ty - 0.055, tail + 0.022], [side * (tx * W + 0.11), ty - 0.02, tail + 0.022]], 0.012), brake);
+    } else if (jp) {
+      const ly = hy - 0.075;
+      const lx = x;
+      if (shape === S13) {
+        // Yopiq pop-up farlar: kapotdagi qopqoq chizig'i va burchak chiroqlari
+        const zh = nose + 0.3;
+        const px = Math.abs(lx);
+        const edge = (a: number, b: number) => [side * (px + a), surfaceY(zh + b, px + a) + 0.004, zh + b];
+        add(root, tube([edge(-0.17, -0.07), edge(0.17, -0.07), edge(0.17, 0.07), edge(-0.17, 0.07), edge(-0.17, -0.07)], 0.0045, 40), mat.trim);
+        add(root, plate(mirrored([[-0.07, -0.025], [0.08, -0.03], [0.08, 0.03], [-0.07, 0.025]], side), 0.03, 0.01), mat.amber, side * (half * 0.8), hy - 0.1, nose + 0.012);
+        add(root, new SphereGeometry(0.04, 16, 10).scale(1.3, 0.8, 0.4), mat.head, side * half * 0.5, n.bottom + 0.09, nose - 0.01);
+      } else if (shape === M3) {
+        add(root, plate(mirrored([[-0.2, -0.05], [0.2, -0.07], [0.22, 0.05], [-0.18, 0.07]], side), 0.04, 0.012), mat.trim, lx, ly, nose + 0.012).rotation.y = -side * 0.12;
+        for (const dx of [-0.075, 0.085]) {
+          add(root, new SphereGeometry(0.05, 18, 12).scale(1, 1, 0.5), mat.head, lx + side * dx, ly, nose - 0.012);
+          add(root, new TorusGeometry(0.056, 0.007, 8, 28), mat.head, lx + side * dx, ly, nose - 0.01);
+        }
+        add(root, new SphereGeometry(0.04, 16, 10).scale(1.3, 0.8, 0.4), mat.head, side * half * 0.72, n.bottom + 0.08, nose - 0.01);
+      } else {
+        const w = 0.19;
+        add(root, plate(mirrored([[-w, -0.045], [w, -0.065], [w * 1.05, 0.045], [-w * 0.95, 0.06]], side), 0.04, 0.012), mat.head, lx, ly, nose + 0.012).rotation.y = -side * 0.12;
+        for (const dx of shape === CHASER ? [-0.075, 0.075] : [0.01]) {
+          add(root, new TorusGeometry(0.04, 0.008, 8, 24), mat.chrome, lx + side * dx, ly, nose - 0.022);
+          add(root, new SphereGeometry(0.032, 16, 10).scale(1, 1, 0.5), mat.glass, lx + side * dx, ly, nose - 0.022);
+        }
+        add(root, new BoxGeometry(0.06, 0.04, 0.02), mat.amber, lx + side * w * 0.92, ly - 0.03, nose - 0.006);
+        add(root, new SphereGeometry(0.04, 16, 10).scale(1.3, 0.8, 0.4), mat.head, side * half * 0.7, n.bottom + 0.07, nose - 0.012);
+      }
+      // Orqa chiroqlar
+      const lw = tw * W * 0.5;
+      const cx = side * tx * W;
+      if (shape === M3) {
+        add(root, plate(mirrored([[-lw * 0.9, -0.06], [lw * 0.9, -0.05], [lw * 0.95, 0.07], [-lw * 0.85, 0.06]], side), 0.05, 0.015), mat.trim, cx, ty, tail - 0.012).rotation.y = side * 0.16;
+        add(root, tube([[cx - side * lw * 0.8, ty + 0.035, tail + 0.012], [cx + side * lw * 0.55, ty + 0.035, tail + 0.016], [cx + side * lw * 0.62, ty - 0.04, tail + 0.016]], 0.017), brake);
+        add(root, tube([[cx - side * lw * 0.8, ty - 0.03, tail + 0.012], [cx + side * lw * 0.2, ty - 0.03, tail + 0.014]], 0.012), brake);
+      } else if (shape === CHASER) {
+        add(root, plate(mirrored([[-lw * 0.95, -0.075], [lw * 0.95, -0.07], [lw, 0.075], [-lw * 0.9, 0.07]], side), 0.05, 0.015), mat.trim, cx, ty, tail - 0.012).rotation.y = side * 0.16;
+        for (let k = -1; k <= 1; k++) {
+          add(root, new SphereGeometry(0.047, 16, 10).scale(1, 1, 0.35), brake, cx + side * k * 0.105, ty, tail + 0.014);
+          add(root, new TorusGeometry(0.05, 0.005, 8, 24), mat.chrome, cx + side * k * 0.105, ty, tail + 0.018);
+        }
+      } else if (shape === S13) {
+        add(root, plate(mirrored([[-lw, -0.05], [lw, -0.045], [lw * 0.95, 0.06], [-lw, 0.055]], side), 0.05, 0.015), brake, cx, ty, tail - 0.012).rotation.y = side * 0.14;
+        add(root, new BoxGeometry(lw * 0.5, 0.025, 0.02), mat.amber, cx + side * lw * 0.3, ty - 0.03, tail + 0.03);
+      } else {
+        add(root, plate(mirrored([[-lw, -0.075], [lw * 0.9, -0.07], [lw, 0.08], [-lw, 0.07]], side), 0.06, 0.02), brake, cx, ty, tail - 0.015).rotation.y = side * 0.16;
+        add(root, new BoxGeometry(lw * 0.5, 0.03, 0.02), mat.head, cx - side * lw * 0.35, ty - 0.035, tail + 0.03);
+      }
     } else {
       const w = shape === COBALT ? 0.13 : 0.12;
       const ly = hy - 0.09;
@@ -255,7 +362,7 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
       lamp.rotation.y = side * 0.16;
       add(root, new BoxGeometry(lw * 0.9, 0.04, 0.02), mat.head, side * (tx * W - 0.02), ty - 0.04, tail + 0.045);
     }
-    if (sporty || side > 0) {
+    if (!jp && (sporty || side > 0)) {
       const er = sporty ? 0.075 : 0.042;
       add(root, new CylinderGeometry(er, er, 0.16, 24, 1, true).rotateX(Math.PI / 2), mat.chrome, side * half * (sporty ? 0.3 : 0.55), sporty ? 0.45 : t.bottom + 0.02, tail - 0.02);
     }
@@ -280,7 +387,7 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
       const p = glassSection(Math.min(z, z1 - 0.02));
       add(root, new BoxGeometry(p[2][0] * 1.5, 0.012, 0.07), mat.trim, 0, p[5][1] + 0.008, z);
     }
-  } else {
+  } else if (!jp) {
     const gy = shape === COBALT ? 0.61 : 0.55;
     if (shape === COBALT) {
       face([[-0.3, gy - 0.02], [0.3, gy - 0.02], [0.34, gy + 0.055], [-0.34, gy + 0.055]], mat.trim, nose - 0.004);
@@ -302,17 +409,61 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
     add(root, tube([[0.3, cabin[4][1] - 0.02, cabin[4][0]], [0.3, cabin[4][1] + 0.28, cabin[4][0] + 0.2]], 0.005, 6), mat.trim);
     const wy = sample(belt, z0)[1];
     for (const x of [-0.3, 0.25]) add(root, tube([[x, wy + 0.04, z0 + 0.06], [x + 0.32, wy + 0.09, z0 + 0.14]], 0.008, 6), mat.trim);
+  } else {
+    const ex = (px: number, py: number) => add(root, new CylinderGeometry(0.04, 0.04, 0.14, 24, 1, true).rotateX(Math.PI / 2), mat.chrome, px, py, tail - 0.02);
+    const trunk = at(tail - 0.5).top;
+    if (shape === M3) {
+      // Kidney panjara, pastki havo olgich, kapot qirralari
+      for (const side of [-1, 1]) {
+        face(mirrored([[0.012, 0.44], [0.212, 0.445], [0.222, 0.545], [0.016, 0.56]], side), mat.chrome, nose - 0.006, 0.01);
+        face(mirrored([[0.02, 0.448], [0.205, 0.452], [0.213, 0.538], [0.024, 0.552]], side), mat.trim, nose - 0.012, 0.01);
+        for (let i = 0; i < 4; i++) add(root, new BoxGeometry(0.17, 0.006, 0.006), mat.chrome, side * 0.115, 0.465 + i * 0.022, nose - 0.02);
+        add(root, tube([0, 0.25, 0.5, 0.75, 1].map((q) => [side * 0.23, surfaceY(nose + 0.25 + q * 0.9, 0.23) + 0.005, nose + 0.25 + q * 0.9]), 0.006), mat.trim);
+        ex(side * half * 0.52, t.bottom + 0.03);
+        ex(side * half * 0.38, t.bottom + 0.03);
+      }
+      face([[-n.w * 0.8, 0.31], [n.w * 0.8, 0.31], [n.w * 0.7, 0.46], [-n.w * 0.7, 0.46]], mat.trim, nose - 0.004);
+      add(root, new BoxGeometry(n.w * 1.7, 0.03, 0.03), mat.trim, 0, 0.5, nose - 0.004);
+      add(root, new BoxGeometry(W * 0.5, 0.018, 0.12), paint, 0, trunk + 0.03, tail - 0.12);
+    } else if (shape === S13) {
+      face([[-n.w * 0.7, 0.3], [n.w * 0.7, 0.3], [n.w * 0.62, 0.42], [-n.w * 0.62, 0.42]], mat.trim, nose - 0.004);
+      face([[-0.2, 0.46], [0.2, 0.46], [0.22, 0.53], [-0.22, 0.53]], mat.trim, nose - 0.004);
+      add(root, new BoxGeometry(n.w * 1.7, 0.03, 0.03), mat.trim, 0, 0.45, nose - 0.004);
+      ex(half * 0.45, t.bottom + 0.04);
+      add(root, new BoxGeometry(W * 0.62, 0.014, 0.1), paint, 0, at(tail - 0.2).top + 0.05, tail - 0.18);
+    } else {
+      const gy = shape === CHASER ? 0.55 : 0.57;
+      face([[-0.3, gy - 0.05], [0.3, gy - 0.05], [0.34, gy + 0.04], [-0.34, gy + 0.04]], mat.trim, nose - 0.004);
+      for (let i = 0; i < 3; i++) add(root, new BoxGeometry(0.5, 0.009, 0.009), mat.chrome, 0, gy - 0.03 + i * 0.026, nose - 0.018);
+      add(root, new TorusGeometry(0.033, 0.007, 8, 24), mat.chrome, 0, gy + 0.005, nose - 0.026);
+      face([[-n.w * 0.7, 0.34], [n.w * 0.7, 0.34], [n.w * 0.6, 0.46], [-n.w * 0.6, 0.46]], mat.trim, nose - 0.004);
+      add(root, new BoxGeometry(n.w * 1.7, 0.03, 0.03), mat.trim, 0, 0.5, nose - 0.004);
+      if (shape === CHASER) {
+        ex(half * 0.42, t.bottom + 0.03);
+        ex(-half * 0.42, t.bottom + 0.03);
+        // GT qanot
+        add(root, new BoxGeometry(W * 0.74, 0.012, 0.2), paint, 0, trunk + 0.12, tail - 0.34);
+        for (const sx of [-1, 1]) add(root, new BoxGeometry(0.022, 0.12, 0.06), paint, sx * W * 0.3, trunk + 0.06, tail - 0.34);
+      } else {
+        ex(half * 0.5, t.bottom + 0.03);
+        add(root, new BoxGeometry(W * 0.5, 0.016, 0.08), paint, 0, trunk + 0.025, tail - 0.1);
+      }
+    }
+    add(root, new BoxGeometry(0.5, 0.11, 0.012), mat.plate, 0, 0.4, nose - 0.022);
+    add(root, new BoxGeometry(t.w * 1.7, 0.035, 0.03), mat.trim, 0, 0.52, tail + 0.004);
+    add(root, tube([[0.3, cabin[4][1] - 0.02, cabin[4][0]], [0.3, cabin[4][1] + 0.28, cabin[4][0] + 0.2]], 0.005, 6), mat.trim);
   }
   add(root, new BoxGeometry(0.52, 0.11, 0.012), mat.plate, 0, sporty ? 0.46 : shape.tail[1] - 0.08, tail + 0.012);
 
   const wheels: VisualWheel[] = [];
   for (const front of [true, false]) {
     for (const side of [-1, 1]) {
-      const pivot = makeWheel(r, spec.wheelWidth, shape.rim);
+      const style: RimStyle = opts.rims === 'stock' ? shape.rim : opts.rims;
+      const pivot = makeWheel(r, spec.wheelWidth + opts.tireWidth / 1000, style, { rimR: opts.rimSize > 0 ? opts.rimSize * 0.0127 : undefined, color: opts.rimColor || undefined, disc: opts.disc });
       pivot.position.set((side * spec.track) / 2, r, ((front ? -1 : 1) * WB) / 2);
       root.add(pivot);
       wheels.push({ pivot, front, left: side < 0, baseY: r, radius: r });
-      add(root, new BoxGeometry(0.05, r * 0.45, r * 0.26), sporty ? mat.caliper : mat.steel, (side * spec.track) / 2 - side * 0.02, r + 0.02, pivot.position.z + r * 0.45);
+      add(root, new BoxGeometry(0.05, r * 0.45, r * 0.26), opts.caliper, (side * spec.track) / 2 - side * 0.02, r + 0.02, pivot.position.z + r * 0.45);
     }
   }
   return { root, wheels };
