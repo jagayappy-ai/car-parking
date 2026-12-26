@@ -2,7 +2,7 @@
  * Materiallarga qo'shiladigan shader: urilishdan ezilish (vertex siljishi), oyna yoriqlari, singan chiroqlar,
  * yomg'ir tomchilari, nakleyka qatlami va bo'yoq effektlari (xameleon, karbon).
  */
-import { Color, DataTexture, Material, Vector4, type Mesh, type Object3D, type Texture } from 'three';
+import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Material, RepeatWrapping, Vector4, type Mesh, type Object3D, type Texture } from 'three';
 import { wetUniform } from '../world/weather';
 
 export const MAX_DENTS = 8;
@@ -25,7 +25,10 @@ export interface DamageState {
 
 export const emptyDamage = (): DamageState => ({ dents: [], crack: 0, crackAt: [0, 0.9, 0], broken: [false, false, false, false] });
 
+let grit: DataTexture | undefined;
+
 export const createDamageUniforms = () => ({
+  uGrit: { value: (grit ??= gritTexture()) as Texture },
   uDentP: { value: Array.from({ length: MAX_DENTS }, () => new Vector4()) },
   uDentD: { value: Array.from({ length: MAX_DENTS }, () => new Vector4()) },
   uCrack: { value: new Vector4() },
@@ -38,7 +41,6 @@ export const createDamageUniforms = () => ({
   uTime: { value: 0 },
 });
 export type DamageUniforms = ReturnType<typeof createDamageUniforms>;
-export const shared = createDamageUniforms();
 
 /** Kuzov o'lchamiga qarab ezilish chegaralari. */
 export function setCrushLimits(u: DamageUniforms, c: { front: number; rear: number; width: number; height: number; axleF: number; axleR: number; radius: number }) {
@@ -47,6 +49,9 @@ export function setCrushLimits(u: DamageUniforms, c: { front: number; rear: numb
   u.uLimit.value.set(room(c.axleF - c.front), room(c.rear - c.axleR), Math.min(0.17, c.width * 0.09), 0.09);
   u.uAxle.value.set(c.axleF, c.axleR, c.radius, c.height);
 }
+
+let common: DamageUniforms | undefined;
+const fallback = () => (common ??= createDamageUniforms());
 
 const bound = new WeakMap<Material, DamageUniforms>();
 /** Modelning barcha materiallari ezilish ma'lumotini faqat shu modelning o'zidan oladi (ikki mashina bir-biriga ta'sir qilmasin). */
@@ -59,7 +64,7 @@ export function bindDamage(root: Object3D, u: DamageUniforms) {
 }
 
 /** Shaderdagi qiymatlarni holatga moslaydi. */
-export function syncDamage(state?: DamageState, u: DamageUniforms = shared) {
+export function syncDamage(state: DamageState | undefined, u: DamageUniforms) {
   const s = state ?? emptyDamage();
   for (let i = 0; i < MAX_DENTS; i++) {
     const d = s.dents[i];
@@ -110,42 +115,58 @@ export function addDent(state: DamageState, dent: Dent, crack: number, breakLigh
 
 export const isDamaged = (s: DamageState) => s.dents.length > 0 || s.crack > 0 || s.broken.some(Boolean);
 
+/** Yomg'ir tomchilari uchun arzon tasodif; qirilish va yoriqlar esa oldindan chizilgan teksturadan olinadi (shader tez yig'iladi). */
 const HASH = /* glsl */ `
+uniform sampler2D uGrit;
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
-}
-vec3 hash33(vec3 p) {
-  p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-  return fract(sin(p) * 43758.5453);
-}
-float crackEdge(vec3 p) {
-  vec3 ip = floor(p);
-  vec3 fp = fract(p);
-  float d1 = 8.0;
-  float d2 = 8.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
-    vec3 g = vec3(float(i), float(j), float(k));
-    float d = length(g + hash33(ip + g) - fp);
-    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
-  }
-  return d2 - d1;
-}
-float vnoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 w = fract(p);
-  w = w * w * (3.0 - 2.0 * w);
-  float n000 = hash33(i).x;
-  float n100 = hash33(i + vec3(1.0, 0.0, 0.0)).x;
-  float n010 = hash33(i + vec3(0.0, 1.0, 0.0)).x;
-  float n110 = hash33(i + vec3(1.0, 1.0, 0.0)).x;
-  float n001 = hash33(i + vec3(0.0, 0.0, 1.0)).x;
-  float n101 = hash33(i + vec3(1.0, 0.0, 1.0)).x;
-  float n011 = hash33(i + vec3(0.0, 1.0, 1.0)).x;
-  float n111 = hash33(i + vec3(1.0, 1.0, 1.0)).x;
-  return mix(mix(mix(n000, n100, w.x), mix(n010, n110, w.x), w.y), mix(mix(n001, n101, w.x), mix(n011, n111, w.x), w.y), w.z);
 }`;
+
+/** R — cho'zilgan qirilish izlari, G — singan oyna to'ri (kataklar orasidagi chiziqlar) */
+function gritTexture() {
+  const N = 256;
+  const data = new Uint8Array(N * N * 4);
+  const cells: [number, number][] = [];
+  const C = 9;
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) % 10000) / 10000;
+  for (let i = 0; i < C * C; i++) cells.push([((i % C) + 0.15 + rnd() * 0.7) / C, (Math.floor(i / C) + 0.15 + rnd() * 0.7) / C]);
+  const grid = Array.from({ length: 32 * 64 }, rnd);
+  const value = (x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const g = (a: number, b: number) => grid[(b & 63) * 32 + (a & 31)];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (g(ix, iy) * (1 - sx) + g(ix + 1, iy) * sx) * (1 - sy) + (g(ix, iy + 1) * (1 - sx) + g(ix + 1, iy + 1) * sx) * sy;
+  };
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N;
+      let d1 = 9, d2 = 9;
+      const cu = Math.floor(u * C), cv = Math.floor(v * C);
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const i = (cu + a + C) % C, j = (cv + b + C) % C;
+        const [px, py] = cells[j * C + i];
+        const dx = px + (cu + a < 0 ? -1 : cu + a >= C ? 1 : 0) - u, dy = py + (cv + b < 0 ? -1 : cv + b >= C ? 1 : 0) - v;
+        const d = Math.hypot(dx, dy);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+      }
+      const k = (y * N + x) * 4;
+      data[k] = 255 * (value(x / 8, y / 4) * 0.65 + value(x / 8 + 7, y / 2) * 0.35);
+      data[k + 1] = 255 * Math.max(0, 1 - (d2 - d1) * C * 9);
+      data[k + 3] = 255;
+    }
+  }
+  const t = new DataTexture(data, N, N);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
 
 /**
  * Ezilish maydoni (vertex shader). Har zarba: yo'nalishi bo'ylab silliq chuqurlik va unga ko'ndalang burmalar.
@@ -277,6 +298,8 @@ export interface PatchOptions {
   light?: 'head' | 'tail';
   /** Bo'yoq: nakleyka, xameleon, karbon */
   paint?: boolean;
+  /** Rangsiz shaffof qopqoq (fara) */
+  clear?: boolean;
   /** Rang va yaltirash har nuqtada berilgan (_mr atributi) */
   mr?: boolean;
 }
@@ -288,7 +311,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
   const previous = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     previous.call(m, shader, renderer);
-    Object.assign(shader.uniforms, bound.get(m) ?? shared, o.paint ? m.userData.paint : undefined);
+    Object.assign(shader.uniforms, bound.get(m) ?? fallback(), o.paint ? m.userData.paint : undefined);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${o.mr ? 'attribute vec4 _mr;\nvarying vec2 vMR;\n' : ''}${DENT_VERTEX}`)
       .replace(
@@ -358,7 +381,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
             : /* glsl */ `
         if (dm > 0.12) {
           // Bo'yoq qirilib, ochiq metall ko'rinadi: zarba yo'nalishida cho'zilgan chiziqlar
-          float sn = vnoise(vec3(vObj.x * 38.0, vObj.y * 44.0, vObj.z * 3.2));
+          float sn = texture2D(uGrit, vec2(vObj.z * 0.35, vObj.y * 2.6 + vObj.x * 1.7)).r;
           scuff = smoothstep(0.5, 0.95, dm) * smoothstep(0.62, 0.8, sn);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.11), scuff * 0.8);
         }`
@@ -370,7 +393,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
             ? /* glsl */ `
         float crackMask = uCrack.w * smoothstep(1.5, 0.0, distance(vObj, uCrack.xyz));
         if (crackMask > 0.01) {
-          float edge = 1.0 - smoothstep(0.0, 0.06, crackEdge(vObj * 10.0));
+          float edge = texture2D(uGrit, vec2(vObj.x + vObj.z * 0.6, vObj.y + vObj.z * 0.45) * 1.15).g;
           float radial = 1.0 - smoothstep(0.0, 0.035, abs(sin(atan(vObj.y - uCrack.y, vObj.x - uCrack.x + vObj.z - uCrack.z) * 9.0)) * length(vObj - uCrack.xyz));
           float line = max(edge, radial * 0.7) * crackMask;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.93, 0.97), line);
@@ -390,6 +413,11 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         }`,
       )
       .replace(
+        '#include <opaque_fragment>',
+        // Shaffof oynada ham aks yorqin ko'rinsin: yaltirash bor joyda oyna zichroq
+        o.glass || o.clear ? 'diffuseColor.a = clamp(diffuseColor.a + dot(totalSpecular, vec3(0.3, 0.5, 0.2)) * 0.9, 0.0, 1.0);\n#include <opaque_fragment>' : '#include <opaque_fragment>',
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\nif (lightBroken) totalEmissiveRadiance = vec3(0.0);',
       )
@@ -407,7 +435,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg7${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}`;
+  m.customProgramCacheKey = () => `dmg8${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }

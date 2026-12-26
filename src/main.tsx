@@ -4,6 +4,8 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import './styles.css';
 import { ErrorBoundary } from './ErrorBoundary';
 
+if (import.meta.env.DEV) void import('./dev/hook');
+
 // Telefon sahifasi three.js'ni yuklab olmasligi uchun ikkala sahifa alohida bo'linadi.
 const HostPage = lazy(() => import('./host/HostPage'));
 const PultPage = lazy(() => import('./pult/PultPage'));

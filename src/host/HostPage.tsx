@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { CAMERA_LABEL, useGame } from '../state/game';
+import { useGarage } from '../state/garage';
 import { useSettings } from '../state/settings';
 import { vehicleById } from '../vehicles/specs';
 import { telemetries } from '../game/telemetry';
@@ -28,9 +29,8 @@ function sendState() {
         name: vehicleById(id).name,
         camera: CAMERA_LABEL[p ? g.camera2 : g.camera],
         car: id,
-        engine: s.tunings[id].engine,
         exhaust: s.tunings[id].exhaust,
-        turbo: s.tunings[id].turbo,
+        power: s.tunings[id].power,
         doors: p ? g.doors2 : g.doors,
         top: s.tunings[id].topSpeed,
       },
@@ -108,10 +108,15 @@ export default function HostPage() {
     };
   }, []);
 
+  const gameReady = useGame((s) => s.ready);
+  const roomReady = useGarage((s) => s.ready);
+  const volume = useSettings((s) => s.volume);
+  useEffect(() => audios.forEach((a) => a.setVolume(volume)), [volume]);
+
   // O'yin kodi kod ekrani ochilgandayoq yuklanadi, telefon ulangach kutilmaydi.
   useEffect(() => {
-    if (phase === 'lobby') void loadGame();
-  }, [phase]);
+    if (phase === 'lobby' || linked) void loadGame();
+  }, [phase, linked]);
 
   // O'yinni Lobby boshlaydi; 1-telefon uzilsa pauza.
   useEffect(() => {
@@ -125,8 +130,10 @@ export default function HostPage() {
       <Suspense fallback={<div className="boot">Yuklanmoqda…</div>}>
         {phase === 'drive' ? <GameScene /> : <GarageScene />}
       </Suspense>
+      {phase !== 'drive' && !roomReady && <div className="boot">Garaj ochilmoqda</div>}
       {phase === 'garage' && <Garage />}
       {phase === 'lobby' && <Lobby />}
+      {phase === 'drive' && !gameReady && <div className="boot">Yo‘lga chiqilmoqda</div>}
       {phase === 'drive' && (
         <>
           <Hud half={two} />

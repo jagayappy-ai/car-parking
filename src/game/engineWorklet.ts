@@ -30,7 +30,7 @@ const PIPES: Record<string, Modes> = {
   bike: [[160, 60, 0.7], [330, 90, 0.8], [700, 150, 0.7], [1400, 300, 0.6], [2800, 600, 0.5], [4800, 900, 0.3]],
 };
 
-export function engineConfig(spec: VehicleSpec, sound: Pick<Tuning, 'engine' | 'exhaust'>): EngineConfig {
+export function engineConfig(spec: VehicleSpec, sound: Pick<Tuning, 'power' | 'exhaust'>): EngineConfig {
   const n = spec.cylinders;
   let pipe = 'i4';
   let amps: number[] = Array.from({ length: n }, () => 1);
@@ -48,7 +48,7 @@ export function engineConfig(spec: VehicleSpec, sound: Pick<Tuning, 'engine' | '
 
   const open = sound.exhaust === 'open' ? 1.3 : sound.exhaust === 'sport' ? 1 : 0.62;
   const modes = PIPES[pipe].map(([f, bw, g], i): [number, number, number] => [f, bw * (open > 1 ? 1.25 : 1), g * (i >= 3 ? open : 1)]);
-  const race = sound.engine === 'race' ? 1 : sound.engine === 'sport' ? 0.5 : 0;
+  const race = Math.min(1, Math.max(0, (sound.power - 1) / 0.6));
   return {
     amps,
     modes,

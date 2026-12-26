@@ -1,265 +1,252 @@
-import { useState } from 'react';
-import { useSettings } from '../../state/settings';
-import { useGame } from '../../state/game';
-import { BRAKES, DIFF, DISC, ENGINE, EXHAUST, GEARING, RIMS, TIRES, TURBO, VEHICLES, maxTopSpeed, totalPower, vehicleById } from '../../vehicles/specs';
-import type { RimId } from '../../vehicles/specs';
+/** Garaj ekrani: nom, ko'rsatkichlar, strelkalar, klasslar, tyuning, rejimlar va "Boshlash". */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CREDITS } from 'virtual:drift-assets';
+import { VEHICLES, vehicleById, type VehicleSpec } from '../../vehicles/specs';
+import { statsOf, type ClassId } from '../../vehicles/setup';
 import { audio } from '../../game/audio';
-import { startHost, useLink } from '../net';
-import { TIME_OPTIONS } from '../../world/sky';
-import { QUALITY_OPTIONS, Segment } from './Segment';
+import { playDemo, stopDemo, useDemo } from '../../game/demo';
+import { useGame } from '../../state/game';
+import { useGarage } from '../../state/garage';
+import { useSettings, type Mode } from '../../state/settings';
+import { listenHost, startHost, useLink } from '../net';
+import { CarList } from './CarList';
+import { Icon, Meter } from './bits';
+import { PairCode } from './PairCode';
+import { WorldSettings } from './SettingsPanel';
+import { TunePanel } from './TunePanel';
 
-const SWATCHES = ['#e8e8e4', '#141517', '#8f9498', '#a3120f', '#1f3a5f', '#1f4a38', '#c7a11b', '#c4561c'];
-const CALIPERS = ['#a3120f', '#c58a12', '#1f3a5f', '#7b7f86', '#141517', '#c4561c'];
-const RIM_COLORS = ['#c9ccd0', '#141517', '#8f9498', '#b08a3a', '#a3120f', '#1f3a5f'];
-const RIM_SIZES = [0, 15, 16, 17, 18, 19, 20];
-const TABS = [
-  ['body', 'Kuzov'],
-  ['brake', 'Tormoz'],
-  ['susp', 'Osma'],
-  ['tire', 'Ballon'],
-  ['engine', 'Motor'],
-  ['trans', 'Uzatma'],
-  ['rims', 'Disk'],
-] as const;
-type Tab = (typeof TABS)[number][0];
+const CLASSES: ClassId[] = ['C', 'B', 'A', 'S'];
+const MODES: [Mode, string, string][] = [
+  ['drift', 'Drift', 'Zonalar va ochko'],
+  ['free', 'Erkin', 'Cheksiz yo‘llar'],
+  ['friend', 'Do‘st bilan', 'Ekran ikkiga bo‘linadi'],
+];
 
-const options = <T extends string>(table: Record<T, { label: string }>) =>
-  (Object.keys(table) as T[]).map((k) => [k, table[k].label] as const);
-
-function Swatches({ list, value, onPick, custom }: { list: string[]; value: string; onPick: (c: string) => void; custom?: boolean }) {
+function Stats({ spec }: { spec: VehicleSpec }) {
+  const tune = useSettings((s) => s.tunings[spec.id]);
+  const s = useMemo(() => statsOf(spec, tune), [spec, tune]);
   return (
-    <div className="swatches">
-      {list.map((c) => (
-        <button key={c} style={{ background: c }} className={c === value ? 'on' : ''} onClick={() => onPick(c)} aria-label={c} />
-      ))}
-      {custom && <input type="color" value={value || '#c9ccd0'} onChange={(e) => onPick(e.target.value)} title="Istalgan rang" />}
+    <div className="stats">
+      <Meter label="Tezlik" value={s.speed} text={`${tune.topSpeed} km/soat`} />
+      <Meter label="Boshqaruv" value={s.handling} text={`${s.lateral.toFixed(2)} g`} />
+      <Meter label="Tezlanish" value={s.accel} text={Number.isFinite(s.zeroTo100) ? `${s.zeroTo100.toFixed(1)} s` : '—'} />
+      <Meter label="Tormoz" value={s.brake} text={`${s.brakeG.toFixed(2)} g`} />
+      <Meter label="Drift" value={s.drift} text={`${Math.round(s.drift * 100)}`} />
     </div>
   );
 }
 
-function Range({ label, value, text, min, max, step, onChange }: { label: string; value: number; text: string; min: number; max: number; step: number; onChange: (v: number) => void }) {
+function PhoneChip() {
+  const linked = useLink((s) => s.linked);
+  const linked2 = useLink((s) => s.linked2);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (linked) setOpen(false);
+  }, [linked]);
+  const n = +linked + +linked2;
   return (
-    <label className="field">
-      <span className="label">
-        {label} <b>{text}</b>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} />
-    </label>
+    <div className="phone-chip">
+      <button className={n ? 'chip live' : 'chip'} onClick={() => {
+          setOpen(!open);
+          setTimeout(startHost, 50);
+        }}>
+        <Icon name="phone" size={18} />
+        {n === 2 ? '2 ta telefon ulangan' : n ? 'Telefon ulangan' : 'Telefon ulanmagan'}
+      </button>
+      {open && (
+        <div className="pop">
+          {linked ? <p className="muted">Birinchi telefon tayyor. Ikkinchi o‘yinchi shu kod bilan ulanadi:</p> : <p className="muted">Telefon kamerasi bilan kodni oching, telefon rul bo‘ladi.</p>}
+          <PairCode player={linked ? 1 : 0} size={150} hint={false} />
+        </div>
+      )}
+    </div>
   );
 }
 
-const onOff = [
-  ['on', 'Yoqilgan'],
-  ['off', 'O‘chiq'],
-] as const;
-
 export function Garage() {
-  const { car, car2, setCar2, tunings, quality, mode, weather, time, damage, setCar, tune, setQuality, setMode, setWeather, setTime, repair } = useSettings();
+  const { car, car2, mode, damage, setCar, setMode, repair } = useSettings();
+  const tunings = useSettings((s) => s.tunings);
+  const screen = useGarage((s) => s.screen);
+  const cls = useGarage((s) => s.cls);
+  const { open, setClass } = useGarage.getState();
   const doors = useGame((s) => s.doors);
   const inside = useGame((s) => s.inside);
-  const [tab, setTab] = useState<Tab>('body');
+  const playing = useDemo((s) => s.playing);
   const spec = vehicleById(car);
-  const bike = spec.kind === 'bike';
-  const t = tunings[car];
-  const linked = useLink((s) => s.linked);
+  const tune = tunings[car];
+  const classes = useMemo(() => new Map(VEHICLES.map((v) => [v.id, statsOf(v, tunings[v.id]).cls])), [tunings]);
+  const own = classes.get(car)!;
   const dmg = damage[car];
   const damaged = !!dmg && (dmg.dents.length > 0 || dmg.crack > 0 || dmg.broken.some(Boolean));
+  const credit = CREDITS[car];
 
-  const start = () => {
+  const pool = useMemo(() => VEHICLES.filter((v) => !cls || classes.get(v.id) === cls), [cls, classes]);
+  const step = useCallback(
+    (d: number) => {
+      if (!pool.length) return;
+      const i = pool.findIndex((v) => v.id === car);
+      setCar(pool[(i < 0 ? (d > 0 ? 0 : pool.length - 1) : i + d + pool.length) % pool.length].id);
+    },
+    [pool, car, setCar],
+  );
+  const start = useCallback(() => {
+    stopDemo();
     audio.unlock();
     startHost();
     const l = useLink.getState();
-    useGame.getState().setPhase(l.linked && l.linked2 ? 'drive' : 'lobby');
+    const friend = useSettings.getState().mode === 'friend';
+    useGame.getState().setPhase(l.linked && (l.linked2 || !friend) ? 'drive' : 'lobby');
+  }, []);
+
+  useEffect(() => {
+    // Telefon holati garajdayoq ko'rinishi uchun ulanish xonasi oldindan ochiladi
+    const id = setTimeout(listenHost, 400);
+    return () => {
+      clearTimeout(id);
+      stopDemo();
+    };
+  }, []);
+  useEffect(() => stopDemo, [car]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
+        if (e.key === 'Escape') el.blur();
+        return;
+      }
+      const now = useGarage.getState().screen;
+      if (e.key === 'Escape' && now !== 'main') open('main');
+      if (now !== 'main') return;
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'Enter' && el.tagName !== 'BUTTON') start();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [step, start, open]);
+
+  const filter = (c: ClassId) => {
+    const next = cls === c ? null : c;
+    setClass(next);
+    if (next && own !== next) {
+      const first = VEHICLES.find((v) => classes.get(v.id) === next);
+      if (first) setCar(first.id);
+    }
   };
-  const doRepair = () => repair();
 
-  const hp = totalPower(spec, t);
-  const stats = [
-    ['Quvvat', `${hp} o.k.`],
-    ['Og‘irlik', `${bike ? spec.mass - 75 : spec.mass} kg`],
-    ['0–100 km/soat', `${(spec.zeroTo100 / Math.sqrt(hp / spec.power)).toFixed(1)} s`],
-    ['Maks. tezlik', `${t.topSpeed} km/soat`],
-    ['Yuritma', spec.drive === 'RWD' ? 'orqa' : spec.drive === 'FWD' ? 'old' : 'to‘liq'],
-  ];
-  const tabs = TABS.filter(([id]) => !(bike && (id === 'rims' || id === 'susp')));
-
+  if (screen === 'cars') return <CarList />;
+  const main = screen === 'main' || screen === 'settings';
   return (
     <div className="garage">
-      <aside className="panel left">
-        <h1>Garaj</h1>
-        <ul className="cars">
-          {VEHICLES.map((v) => (
-            <li key={v.id}>
-              <button className={v.id === car ? 'on' : ''} onClick={() => setCar(v.id)}>
-                <strong>{v.name}</strong>
-                <small>{v.note}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <label className="field second">
-          <span className="label">2-o‘yinchi mashinasi</span>
-          <select value={car2} onChange={(e) => setCar2(e.target.value as typeof car2)}>
-            {VEHICLES.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <dl className="stats">
-          {stats.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-        {spec.credit && (
-          <p className="credit">
-            Model: «{spec.credit.title}», muallif {spec.credit.author}, {spec.credit.license}
-          </p>
+      <header className="top">
+        <div className="title">
+          <span className="brand">{spec.brand}</span>
+          <h1>{spec.model}</h1>
+          <span className="engine">
+            <b className="badge">{own}</b>
+            {spec.engine} · {Math.round(spec.power * tune.power)} o.k.
+          </span>
+        </div>
+        {main && (
+        <div className="top-right">
+          <PhoneChip />
+          <button className={playing ? 'chip live' : 'chip'} onClick={() => (playing ? stopDemo() : playDemo(spec, tune))}>
+            <Icon name={playing ? 'stop' : 'sound'} size={18} />
+            {playing ? 'To‘xtatish' : 'Ovozini eshitish'}
+          </button>
+          <button className="chip" onClick={() => open('cars')}>
+            <Icon name="grid" size={18} /> Hamma mashinalar
+          </button>
+          <button className={screen === 'settings' ? 'chip live' : 'chip'} onClick={() => open(screen === 'settings' ? 'main' : 'settings')} aria-label="Sozlamalar">
+            <Icon name="gear" size={18} /> Sozlamalar
+          </button>
+        </div>
         )}
-      </aside>
+      </header>
 
-      <aside className="panel right">
-        <h2>Sozlash</h2>
-        <nav className="tabs">
-          {tabs.map(([id, text]) => (
-            <button key={id} className={id === tab || (!tabs.some(([x]) => x === tab) && id === 'body') ? 'on' : ''} onClick={() => setTab(id)}>
-              {text}
-            </button>
-          ))}
-        </nav>
+      <Stats spec={spec} />
 
-        {tab === 'body' && (
-          <>
-            <div className="field">
-              <span className="label">Kuzov rangi</span>
-              <Swatches list={SWATCHES} value={t.color} onPick={(color) => tune({ color })} custom />
-            </div>
-            <Segment label="Bo‘yoq" value={t.paint} onChange={(paint) => tune({ paint })} options={[['metallic', 'Metallik'], ['matte', 'Matoviy']]} />
-            <p className="muted small">Salon: «Salon» tugmasi kamerani ichkariga olib kiradi, rul telefon bilan buriladi.</p>
-          </>
-        )}
+      {screen === 'settings' && (
+        <aside className="sheet">
+          <h2>Sozlamalar</h2>
+          <WorldSettings />
+        </aside>
+      )}
 
-        {tab === 'brake' && (
-          <>
-            <Segment label="Tormoz sinfi" value={t.brakes} onChange={(brakes) => tune({ brakes })} options={options(BRAKES)} />
-            {!bike && (
-              <div className="field">
-                <span className="label">Disk o‘lchami</span>
-                <div className="segment">
-                  {DISC.map((d, i) => (
-                    <button key={d.mm} className={i === t.disc ? 'on' : ''} onClick={() => tune({ disc: i })}>
-                      {d.mm} mm
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="field">
-              <span className="label">Kaliper rangi</span>
-              <Swatches list={CALIPERS} value={t.caliper} onPick={(caliper) => tune({ caliper })} custom />
-            </div>
-            <Range label="Tormoz kuchi" value={t.brakeForce} text={`${Math.round(t.brakeForce * 100)}%`} min={0.7} max={1.3} step={0.05} onChange={(brakeForce) => tune({ brakeForce })} />
-            <Range label="Old / orqa taqsimot" value={t.brakeBias} text={`${Math.round(t.brakeBias * 100)} / ${Math.round((1 - t.brakeBias) * 100)}`} min={0.4} max={0.8} step={0.02} onChange={(brakeBias) => tune({ brakeBias })} />
-            <Segment label="ABS" value={t.abs ? 'on' : 'off'} onChange={(v) => tune({ abs: v === 'on' })} options={onOff} />
-          </>
-        )}
+      {main && (
+        <>
+          <button className="arrow prev" onClick={() => step(-1)} aria-label="Oldingi mashina">
+            <svg viewBox="0 0 40 90" aria-hidden><path d="M30 3 6 45l24 42h8L16 45 38 3z" /></svg>
+          </button>
+          <button className="arrow next" onClick={() => step(1)} aria-label="Keyingi mashina">
+            <svg viewBox="0 0 40 90" aria-hidden><path d="M10 3l24 42-24 42H2l22-42L2 3z" /></svg>
+          </button>
 
-        {tab === 'susp' && (
-          <>
-            <Range label="Osma balandligi" value={t.rideHeight} text={`${t.rideHeight > 0 ? '+' : ''}${t.rideHeight} sm`} min={-5} max={5} step={1} onChange={(rideHeight) => tune({ rideHeight })} />
-            <Range label="Qattiqlik" value={t.stiffness} text={`${Math.round(t.stiffness * 100)}%`} min={0.7} max={1.5} step={0.05} onChange={(stiffness) => tune({ stiffness })} />
-            <Range label="Kamber" value={t.camber} text={`${t.camber}°`} min={-6} max={0} step={0.5} onChange={(camber) => tune({ camber })} />
-            <Segment label="Rul burchagi to‘plami" value={t.angleKit > 0.5 ? 'on' : 'off'} onChange={(v) => tune({ angleKit: v === 'on' ? 1 : 0 })} options={onOff} />
-          </>
-        )}
-
-        {tab === 'tire' && (
-          <>
-            <Segment label="Turi" value={t.tires} onChange={(tires) => tune({ tires })} options={options(TIRES)} />
-            <Range label="Kengligi" value={t.tireWidth} text={`${t.tireWidth > 0 ? '+' : ''}${t.tireWidth} mm`} min={-20} max={40} step={10} onChange={(tireWidth) => tune({ tireWidth })} />
-            <Range label="Bosim" value={t.pressure} text={`${t.pressure.toFixed(1)} bar`} min={1.6} max={3} step={0.1} onChange={(pressure) => tune({ pressure })} />
-          </>
-        )}
-
-        {tab === 'engine' && (
-          <>
-            <Segment label="Chip (ECU)" value={t.engine} onChange={(engine) => tune({ engine })} options={options(ENGINE)} />
-            <Segment label="Turbo" value={t.turbo} onChange={(turbo) => tune({ turbo })} options={options(TURBO)} />
-            <Segment label="Tutun tizimi" value={t.exhaust} onChange={(exhaust) => tune({ exhaust })} options={options(EXHAUST)} />
-            <Range label="Maks. tezlik" value={t.topSpeed} text={`${t.topSpeed} km/soat`} min={80} max={maxTopSpeed(spec, t)} step={5} onChange={(topSpeed) => tune({ topSpeed })} />
-          </>
-        )}
-
-        {tab === 'trans' && (
-          <>
-            <Segment label="Uzatma qutisi" value={t.gearbox} onChange={(gearbox) => tune({ gearbox })} options={[['auto', 'Avtomat'], ['manual', 'Mexanik']]} />
-            {!bike && <Segment label="Differensial" value={t.diff} onChange={(diff) => tune({ diff })} options={options(DIFF)} />}
-            <Segment label="Uzatmalar nisbati" value={t.gearing} onChange={(gearing) => tune({ gearing })} options={options(GEARING)} />
-          </>
-        )}
-
-        {tab === 'rims' && !bike && (
-          <>
-            <div className="field">
-              <span className="label">Model</span>
-              <div className="segment wrap">
-                {(Object.keys(RIMS) as RimId[]).map((id) => (
-                  <button key={id} className={id === t.rims ? 'on' : ''} onClick={() => tune({ rims: id })}>
-                    {RIMS[id]}
+          <div className="left-bottom">
+            <div className="quick">
+              {spec.kind === 'car' && (
+                <>
+                  <button className={doors ? 'on' : ''} onClick={() => useGame.getState().toggleDoors()}>
+                    <Icon name="door" size={16} /> Eshik
                   </button>
-                ))}
-              </div>
-            </div>
-            <div className="field">
-              <span className="label">O‘lcham</span>
-              <div className="segment wrap">
-                {RIM_SIZES.map((s) => (
-                  <button key={s} className={s === t.rimSize ? 'on' : ''} onClick={() => tune({ rimSize: s })}>
-                    {s === 0 ? 'Standart' : `${s}"`}
+                  <button className={inside ? 'on' : ''} onClick={() => useGame.getState().setInside(!inside)}>
+                    <Icon name="seat" size={16} /> Salon
                   </button>
-                ))}
-              </div>
-            </div>
-            <div className="field">
-              <span className="label">Disk rangi</span>
-              <Swatches list={RIM_COLORS} value={t.rimColor} onPick={(rimColor) => tune({ rimColor })} custom />
-              {t.rimColor && (
-                <button className="wide" onClick={() => tune({ rimColor: '' })}>
-                  Standart rang
+                </>
+              )}
+              {damaged && (
+                <button onClick={() => repair()}>
+                  <Icon name="hammer" size={16} /> Ta’mirlash
                 </button>
               )}
             </div>
-          </>
-        )}
-      </aside>
+            <div className="classes" role="group" aria-label="Klass">
+              {CLASSES.map((c) => (
+                <button key={c} className={`${cls === c ? 'on' : ''}${own === c ? ' own' : ''}`} onClick={() => filter(c)}>
+                  {c}
+                </button>
+              ))}
+              <span>{cls ? `${pool.length} ta mashina` : 'hamma klass'}</span>
+            </div>
+            <div className="big-buttons">
+              <button className="cut" onClick={() => open('tech')}>
+                <Icon name="wrench" size={24} /> Sozlash
+              </button>
+              <button className="cut light" onClick={() => open('looks')}>
+                <Icon name="spray" size={24} /> Ko‘rinish
+              </button>
+            </div>
+          </div>
 
-      <footer className="bottom">
-        <div className="row">
-          <button onClick={() => useGame.getState().toggleDoors()} className={doors ? 'toggle on' : 'toggle'}>
-            Eshik
-          </button>
-          <button onClick={() => useGame.getState().setInside(!inside)} className={inside ? 'toggle on' : 'toggle'}>
-            Salon
-          </button>
-          <button onClick={doRepair} disabled={!damaged}>
-            Ta’mirlash
-          </button>
-        </div>
-        <div className="row">
-          <Segment label="Rejim" value={mode} onChange={setMode} options={[['free', 'Erkin'], ['drift', 'Drift']]} />
-          <Segment label="Ob-havo" value={weather} onChange={setWeather} options={[['dry', 'Quruq'], ['rain', 'Yomg‘ir']]} />
-          <Segment label="Vaqt" value={time} onChange={setTime} options={TIME_OPTIONS} />
-          <Segment label="Grafika" value={quality} onChange={setQuality} options={QUALITY_OPTIONS} />
-        </div>
-        <button className="primary" onClick={start}>
-          Boshlash
-        </button>
-        <span className="hint">{linked ? 'Pult ulangan' : 'Telefon rul vazifasini bajaradi'}</span>
-      </footer>
+          <div className="right-bottom">
+            {mode === 'friend' && (
+              <button className="second" onClick={() => open('cars', true)}>
+                2-o‘yinchi: <b>{vehicleById(car2).name}</b> <span>almashtirish</span>
+              </button>
+            )}
+            <div className="modes">
+              {MODES.map(([id, name, text]) => (
+                <button key={id} className={mode === id ? 'on' : ''} aria-pressed={mode === id} onClick={() => setMode(id)}>
+                  <img src={`/ui/${id}.webp`} alt="" draggable={false} />
+                  <span>
+                    <b>{name}</b>
+                    <small>{text}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button className="cut start" onClick={start}>
+              Boshlash
+            </button>
+          </div>
+          {credit && (
+            <p className="credit">
+              Model: «{credit.title}», {credit.author}, {credit.license}
+            </p>
+          )}
+        </>
+      )}
+      {(screen === 'looks' || screen === 'tech') && <TunePanel key={screen} kind={screen} />}
     </div>
   );
 }

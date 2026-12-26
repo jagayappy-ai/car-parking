@@ -8,7 +8,7 @@ import {
   type ContactForcePayload,
   type RapierRigidBody,
 } from '@react-three/rapier';
-import { Group, Quaternion, SpotLight, Vector3 } from 'three';
+import { Color, Group, Quaternion, Vector3, type SpotLight } from 'three';
 import { chassisShape, createPhysics, setMass, type DriveInput } from '../physics/vehicle';
 import type { Tuning, VehicleSpec } from '../vehicles/specs';
 import { useVisual } from '../model/useVisual';
@@ -31,6 +31,8 @@ interface Props {
   tune: Tuning;
   target: RefObject<Group | null>;
   fx: Effects3D;
+  beam: SpotLight;
+  onReady?: () => void;
   /** 0 — 1-o'yinchi, 1 — 2-o'yinchi */
   player?: number;
 }
@@ -40,11 +42,11 @@ const UP = new Vector3(0, 1, 0);
 /** Model tayyor bo'lgach mashina yo'lga chiqadi. */
 export function Vehicle(props: Props) {
   const built = useVisual(props.spec, props.tune);
-  const spec = useMemo(() => built && fitSpec(props.spec, built.visual), [built, props.spec]);
+  const spec = useMemo(() => built && fitSpec(props.spec, built.visual, props.tune), [built, props.spec, props.tune]);
   return built && spec ? <VehicleBody {...props} spec={spec} visual={built.visual} /> : null;
 }
 
-function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { visual: Visual }) {
+function VehicleBody({ spec, tune, target, fx, beam, onReady, player = 0, visual }: Props & { visual: Visual }) {
   const telemetry = telemetries[player];
   const audio = audios[player];
   const pultInput = pultInputs[player];
@@ -55,7 +57,7 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), [rapier]);
   const shape = useMemo(() => chassisShape(spec), [spec]);
   const score = useMemo(() => new DriftScore(), []);
-  const driftMode = useMemo(() => useSettings.getState().mode === 'drift', []);
+  const driftMode = useMemo(() => useSettings.getState().mode !== 'free', []);
   const damage = useRef<DamageState>(useSettings.getState().damage[spec.id]);
   const state = useRef({
     input: { steer: 0, throttle: 0, brake: 0, hand: false } as DriveInput,
@@ -63,6 +65,7 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     resets: player ? useGame.getState().resets2 : useGame.getState().resets,
     lastCrash: 0,
     smoke: 0,
+    puffs: 0,
     weighed: null as RapierRigidBody | null,
     exhaust: 0,
     air: 0,
@@ -72,13 +75,11 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     hud: 0,
     steam: 0,
   });
-  const beam = useMemo(() => {
-    // Nur balandroq joylangan va masofa bilan so'nmaydi: yo'l 40-50 m gacha tekis yoritiladi.
-    const light = new SpotLight('#eef3ff', 0, 100, 0.75, 0.8, 0);
-    light.position.set(0, 1.4, -spec.length / 2 - 0.05);
-    light.target.position.set(0, 0, -spec.length / 2 - 26);
-    return light;
-  }, [spec]);
+  useEffect(() => {
+    onReady?.();
+    return () => void (beam.intensity = 0);
+  }, [beam, onReady]);
+  const smokeTint = useMemo(() => new Color(tune.smokeColor), [tune.smokeColor]);
   const spawn = useMemo<[number, number, number]>(() => [SPAWN.x + player * SPAWN_GAP, heightAt(SPAWN.x + player * SPAWN_GAP, SPAWN.z) + 0.05, SPAWN.z], [player]);
 
   const beamPower = useRef(12);
@@ -175,6 +176,10 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
   useFrame((_, rawDt) => {
     // Faralar kechasi va yomg'ir/qorong'ida kuchayadi, kunduzi deyarli sezilmaydi.
     beam.intensity = beamPower.current * (0.1 + 2.2 * Math.max(sky.night, weather.wet * 0.35));
+    if (target.current) {
+      target.current.localToWorld(beam.position.set(0, 1.4, -spec.length / 2 - 0.05));
+      target.current.localToWorld(beam.target.position.set(0, 0, -spec.length / 2 - 26));
+    }
     const game = useGame.getState();
     const paused = game.paused;
     const camMode = player ? game.camera2 : game.camera;
@@ -244,6 +249,10 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     s.smoke += dt;
     const puff = s.smoke > 0.016;
     if (puff) s.smoke = 0;
+    // Tutun quyuqligi: soniyada nechta puff chiqishi va shaffofligi
+    s.puffs += dt * 62 * tune.smokeDensity;
+    const burst = Math.min(3, Math.floor(s.puffs));
+    s.puffs -= Math.floor(s.puffs);
     const wet = weather.wet;
     physics.wheels.forEach((w, i) => {
       if (puff && wet > 0.12 && w.grounded && w.asphalt && physics.speed > 22) {
@@ -261,7 +270,10 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
       tmp.along.copy(tmp.b);
       if (tmp.along.lengthSq() < 0.3) tmp.along.set(0, 0, -1).applyQuaternion(group.getWorldQuaternion(tmp.q));
       fx.skids.add(i + player * 8, w.contact, w.normal, tmp.along, spec.wheelWidth, Math.min(1, w.slip) * (1 - 0.5 * wet));
-      if (puff && w.slip > 0.35) fx.smoke.emit(w.contact, tmp.b, Math.min(1, (w.slip - 0.15) * 2) * (w.front ? 0.35 : 1));
+      if (w.slip > 0.35) {
+        const power = Math.min(1, (w.slip - 0.15) * 2) * (w.drive > 0 || !w.front ? 1 : 0.35) * Math.min(1.35, 0.4 + 0.6 * tune.smokeDensity);
+        for (let k = 0; k < burst; k++) fx.smoke.emit(w.contact, tmp.b, power, tune.smokeSize, smokeTint);
+      }
     });
 
 
@@ -396,8 +408,6 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
       <group ref={target}>
         <group ref={lean}>
           <primitive object={visual.root} />
-          <primitive object={beam} />
-          <primitive object={beam.target} />
         </group>
       </group>
     </RigidBody>

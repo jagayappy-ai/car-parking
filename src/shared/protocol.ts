@@ -1,5 +1,5 @@
 /** Telefon (pult) va noutbuk orasidagi xabarlar. */
-import type { CarId, Engine, Exhaust, Turbo } from '../vehicles/specs';
+import type { CarId, Exhaust } from '../vehicles/specs';
 
 export type PultCommand = 'camera' | 'pause' | 'gearUp' | 'gearDown' | 'selR' | 'selN' | 'selD' | 'reset' | 'garage' | 'door';
 
@@ -31,7 +31,7 @@ export interface Telemetry {
 }
 
 export type HostMsg =
-  | { t: 'st'; driving: boolean; paused: boolean; manual: boolean; name: string; camera: string; car: CarId; engine: Engine; exhaust: Exhaust; turbo: Turbo; top: number; doors: boolean }
+  | { t: 'st'; driving: boolean; paused: boolean; manual: boolean; name: string; camera: string; car: CarId; exhaust: Exhaust; power: number; top: number; doors: boolean }
   | Telemetry;
 
 export const peerIdFor = (code: string) => `uzdrift-${code}`;

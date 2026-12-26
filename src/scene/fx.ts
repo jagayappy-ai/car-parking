@@ -134,12 +134,18 @@ interface SmokeOptions {
   alpha: number;
 }
 
-class Smoke {
+const WHITE = new Color(1, 1, 1);
+
+export class Smoke {
   readonly mesh: Mesh;
   private PUFFS: number;
   private position;
   /** o'lcham, shaffoflik, burilish, yer balandligi */
   private data;
+  /** Har puff o'z rangida: ikki o'yinchining tutuni har xil bo'lishi mumkin */
+  private tint;
+  /** Yoritilganlik; berilmasa kun vaqtidan */
+  lit: number | null = null;
   private velocity: Vector3[];
   private age: Float32Array;
   private life: Float32Array;
@@ -149,12 +155,13 @@ class Smoke {
   private head = 0;
   private opts: SmokeOptions;
 
-  constructor(opts: SmokeOptions = { count: PUFFS, color: '#d9dadb', life: 1, size: 1, alpha: 0.55 }) {
+  constructor(opts: SmokeOptions = { count: PUFFS, color: '#ffffff', life: 1, size: 1, alpha: 0.55 }) {
     const PUFFS = opts.count;
     this.opts = opts;
     this.PUFFS = PUFFS;
     this.position = instanced(PUFFS, 3);
     this.data = instanced(PUFFS, 4);
+    this.tint = instanced(PUFFS, 3);
     this.velocity = Array.from({ length: PUFFS }, () => new Vector3());
     this.age = new Float32Array(PUFFS).fill(99);
     this.life = new Float32Array(PUFFS).fill(1);
@@ -166,6 +173,7 @@ class Smoke {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     g.setAttribute('center', this.position);
     g.setAttribute('data', this.data);
+    g.setAttribute('tint', this.tint);
     g.instanceCount = PUFFS;
     const material = new ShaderMaterial({
       transparent: true,
@@ -175,6 +183,8 @@ class Smoke {
       vertexShader: /* glsl */ `
         attribute vec3 center;
         attribute vec4 data;
+        attribute vec3 tint;
+        varying vec3 vTint;
         varying vec2 vUv;
         varying float vAlpha;
         varying float vHeight;
@@ -186,6 +196,7 @@ class Smoke {
           vec2 corner = mat2(c, s, -s, c) * position.xy * data.x;
           mvPosition.xy += corner;
           vUv = position.xy + 0.5;
+          vTint = tint;
           // Kameraga juda yaqin va yerga botgan joylari yumshoq yo'qoladi
           vAlpha = data.y * smoothstep(0.6, 3.0, -mvPosition.z);
           vHeight = center.y + dot(vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y).xy, corner) - data.w;
@@ -196,6 +207,7 @@ class Smoke {
         uniform sampler2D map;
         uniform vec3 color;
         uniform float uLit;
+        varying vec3 vTint;
         varying vec2 vUv;
         varying float vAlpha;
         varying float vHeight;
@@ -203,7 +215,7 @@ class Smoke {
         void main() {
           float a = texture2D(map, vUv).a * vAlpha * smoothstep(0.0, 0.45, vHeight);
           if (a < 0.004) discard;
-          gl_FragColor = vec4(color * uLit * mix(0.72, 1.08, clamp(vHeight * 0.6, 0.0, 1.0)), a);
+          gl_FragColor = vec4(color * vTint * uLit * mix(0.72, 1.08, clamp(vHeight * 0.6, 0.0, 1.0)), a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
@@ -216,7 +228,7 @@ class Smoke {
   }
 
   /** size — oxirgi o'lchamga ko'paytuvchi (egzoz uchun kichik). */
-  emit(at: Vector3, carry: Vector3, intensity: number, size = 1) {
+  emit(at: Vector3, carry: Vector3, intensity: number, size = 1, tint: Color = WHITE) {
     const i = this.head;
     this.head = (this.head + 1) % this.PUFFS;
     const spread = 0.4 * size;
@@ -228,10 +240,12 @@ class Smoke {
     this.grow[i] = size;
     this.spin[i] = Math.random() * Math.PI * 2;
     this.data.setW(i, at.y - 0.05);
+    this.tint.setXYZ(i, tint.r, tint.g, tint.b);
+    this.tint.needsUpdate = true;
   }
 
   update(dt: number) {
-    (this.mesh.material as ShaderMaterial).uniforms.uLit.value = 1 - 0.84 * sky.night;
+    (this.mesh.material as ShaderMaterial).uniforms.uLit.value = this.lit ?? 1 - 0.84 * sky.night;
     for (let i = 0; i < this.PUFFS; i++) {
       if (this.age[i] >= this.life[i]) {
         this.data.setX(i, 0);

@@ -62,13 +62,13 @@ export function Handbrake({ onChange }: { onChange: (on: boolean) => void }) {
       onLostPointerCapture={() => set(false)}
     >
       <svg viewBox="0 0 120 90" aria-hidden>
-        <path d="M14 84h80l-10-16H26z" fill="#26282b" stroke="#4a4d52" />
+        <path d="M14 84h80l-10-16H26z" fill="#2a2823" stroke="#3d3a32" />
         <g className="lever">
-          <rect x="30" y="64" width="62" height="9" rx="4" fill="#9a9ea4" />
-          <rect x="72" y="61" width="34" height="15" rx="6" fill="#17181a" stroke="#55585e" />
-          <rect x="105" y="65" width="7" height="7" rx="3" fill="#bd4b32" />
+          <rect x="30" y="64" width="62" height="9" rx="4" fill="#a79f8f" />
+          <rect x="72" y="61" width="34" height="15" rx="6" fill="#17161a" stroke="#3d3a32" />
+          <rect x="105" y="65" width="7" height="7" rx="3" fill="#e0ab1f" />
         </g>
-        <circle cx="34" cy="69" r="6" fill="#5b5f66" />
+        <circle cx="34" cy="69" r="6" fill="#5c594f" />
       </svg>
       <span>Qo‘l tormozi</span>
     </div>
@@ -81,7 +81,7 @@ export function Gauge({ max, step, unit, needle, value }: { max: number; step: n
   const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
   return (
     <svg className="gauge" viewBox="0 0 120 120">
-      <circle cx="60" cy="60" r="57" fill="#18191b" stroke="#55585e" strokeWidth="3" />
+      <circle cx="60" cy="60" r="57" fill="#1d1c19" stroke="#3d3a32" strokeWidth="3" />
       {ticks.map((t) => {
         const a = -135 + (t / max) * 270;
         const [x1, y1] = point(a, 52);
@@ -89,23 +89,23 @@ export function Gauge({ max, step, unit, needle, value }: { max: number; step: n
         const [tx, ty] = point(a, 37);
         return (
           <g key={t}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#c9c7c1" strokeWidth="1.5" />
-            <text x={tx} y={ty + 3} textAnchor="middle" fontSize="8" fill="#a9a7a1">
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#ece7db" strokeWidth="1.5" />
+            <text x={tx} y={ty + 3} textAnchor="middle" fontSize="8" fill="#a79f8f">
               {t}
             </text>
           </g>
         );
       })}
-      <text ref={value} x="60" y="89" textAnchor="middle" fontSize="16" fill="#e8e6e0">
+      <text ref={value} x="60" y="89" textAnchor="middle" fontSize="16" fill="#ece7db">
         0
       </text>
-      <text x="60" y="100" textAnchor="middle" fontSize="7" fill="#8a8d91">
+      <text x="60" y="100" textAnchor="middle" fontSize="7" fill="#a79f8f">
         {unit}
       </text>
       <g ref={needle} transform="rotate(-135 60 60)">
-        <path d="M58.6 68L60 14l1.4 54z" fill="#d0583d" />
+        <path d="M58.6 68L60 14l1.4 54z" fill="#e0ab1f" />
       </g>
-      <circle cx="60" cy="60" r="5" fill="#777b82" />
+      <circle cx="60" cy="60" r="5" fill="#ece7db" />
     </svg>
   );
 }

@@ -1,5 +1,5 @@
 /** Noutbuk tomoni: PeerJS "xona", telefon kiritmasi va unga javob xabarlari. Ikkita telefon uchun ikkita bo'lak (slot). */
-import Peer, { type DataConnection } from 'peerjs';
+import type { DataConnection, Peer } from 'peerjs';
 import { create } from 'zustand';
 import { peerIdFor, type HostMsg, type PultCommand, type PultMsg } from '../shared/protocol';
 import { createRelay, relayTopic, type Relay } from '../shared/relay';
@@ -44,6 +44,7 @@ class Slot {
   lastSeen = 0;
   relay: Relay | null = null;
   relayCode = '';
+  private opening = false;
   /** Telefon zaxira kanal orqali gapirayotgan bo'lsa. */
   relayPeer: { id: string; via: number; seen: number } | null = null;
   constructor(readonly index: number) {}
@@ -114,22 +115,33 @@ class Slot {
     }
   }
 
-  start() {
-    if (this.peer && !this.peer.destroyed) return;
-    const key = this.index ? 'drift-kod2' : 'drift-kod';
+  private get key() {
+    return this.index ? 'drift-kod2' : 'drift-kod';
+  }
+
+  /** Kod olinadi va zaxira kanal ochiladi: telefon garajdayoq ulana oladi. WebRTC hali ishga tushmaydi (u sahifani sekinlashtiradi). */
+  listen() {
+    if (this.relayCode) return this.relayCode;
     const other = useLink.getState()[this.index ? 'code' : 'code2'];
-    let code = sessionStorage.getItem(key) ?? newCode();
+    let code = sessionStorage.getItem(this.key) ?? newCode();
     while (code === other) code = newCode();
-    sessionStorage.setItem(key, code);
+    sessionStorage.setItem(this.key, code);
     this.set({ code, ready: false });
     this.listenRelay(code);
+    return code;
+  }
 
+  async start() {
+    if ((this.peer && !this.peer.destroyed) || this.opening) return;
+    const code = this.listen();
+    this.opening = true;
+    const { Peer } = await import('peerjs').finally(() => (this.opening = false));
     const p = new Peer(peerIdFor(code));
     this.peer = p;
     const restart = (delay: number) => {
       p.destroy();
       if (this.peer === p) this.peer = null;
-      setTimeout(() => this.start(), delay);
+      setTimeout(() => void this.start(), delay);
     };
     p.on('open', () => this.set({ ready: true }));
     p.on('connection', (c) => {
@@ -155,7 +167,8 @@ class Slot {
     });
     p.on('error', (err) => {
       if (err.type === 'unavailable-id') {
-        sessionStorage.removeItem(key);
+        sessionStorage.removeItem(this.key);
+        this.relayCode = '';
         restart(300);
       } else if (!this.conn && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
         restart(3000);
@@ -187,10 +200,14 @@ function newCode() {
   return String(100000 + (n % 900000));
 }
 
-/** Ikkala telefon uchun xonani ochadi (1-o'yinchi birinchi, 2-o'yinchi undan keyin). */
+/** Garaj ochilganda: faqat zaxira kanal, telefon holati ko'rinib turishi uchun. */
+export function listenHost() {
+  slots.forEach((s) => s.listen());
+}
+
+/** Ikkala telefon uchun to'g'ridan-to'g'ri (WebRTC) xonani ham ochadi. */
 export function startHost() {
-  slots[0].start();
-  slots[1].start();
+  slots.forEach((s) => void s.start());
 }
 
 // Telefon jim qolsa (ekran o'chgan, tarmoq uzilgan) ulanishni yopamiz.

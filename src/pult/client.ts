@@ -1,5 +1,5 @@
 /** Telefon tomoni: to'g'ri (WebRTC) ulanish, ochilmasa relay; uzilsa avtomatik qayta ulanadi. */
-import Peer, { type DataConnection } from 'peerjs';
+import type { DataConnection, Peer } from 'peerjs';
 import { peerIdFor, type HostMsg, type PultMsg } from '../shared/protocol';
 import { createRelay, relayTopic } from '../shared/relay';
 
@@ -50,16 +50,18 @@ export function createClient(code: string, onMessage: (m: HostMsg) => void, onSt
     if (closed || timer) return;
     teardown();
     report();
-    timer = window.setTimeout(open, 1500);
+    timer = window.setTimeout(() => void open(), 1500);
   };
 
-  function open() {
+  async function open() {
     clearTimeout(timer);
     timer = 0;
     if (closed) return;
     teardown();
     dialedAt = performance.now();
-    const p = new Peer();
+    const lib = await import('peerjs');
+    if (closed || peer) return;
+    const p = new lib.Peer();
     peer = p;
     p.on('open', () => {
       if (p !== peer) return;
@@ -89,11 +91,11 @@ export function createClient(code: string, onMessage: (m: HostMsg) => void, onSt
   }, 1000);
 
   const visible = () => {
-    if (document.visibilityState === 'visible' && !conn?.open) open();
+    if (document.visibilityState === 'visible' && !conn?.open) void open();
     else directSeen = performance.now();
   };
   document.addEventListener('visibilitychange', visible);
-  open();
+  void open();
 
   return {
     send(msg: PultMsg) {

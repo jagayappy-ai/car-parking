@@ -33,7 +33,7 @@ export interface AudioFrame {
   offroad?: number;
 }
 
-export type SoundTune = Pick<Tuning, 'engine' | 'exhaust' | 'turbo'>;
+export type SoundTune = Pick<Tuning, 'exhaust' | 'power'>;
 
 class GameAudio {
   private ctx?: AudioContext;
@@ -65,6 +65,8 @@ class GameAudio {
     pops: boolean;
   };
   private lastThrottle = 0;
+  private volume = 0.8;
+  private muted = true;
   private lastBoost = 0;
   private horn?: GainNode;
 
@@ -157,7 +159,7 @@ class GameAudio {
   }
 
   setVehicle(spec: VehicleSpec, sound: SoundTune) {
-    const tune = sound.engine;
+    const tune = sound.power > 1.35 ? 'race' : sound.power > 1.08 ? 'sport' : 'stock';
     this.vehicle = { spec, sound };
     const ctx = this.ctx;
     if (!ctx) return;
@@ -174,7 +176,7 @@ class GameAudio {
       node.connect(out);
       const nodes: AudioScheduledSourceNode[] = [];
       let whistle: { osc: OscillatorNode; gain: GainNode } | undefined;
-      if (sound.turbo !== 'none' || spec.turbo) {
+      if (spec.turbo) {
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         const gain = ctx.createGain();
@@ -235,7 +237,7 @@ class GameAudio {
     nodes.push(lfo);
 
     let whistle: { osc: OscillatorNode; gain: GainNode } | undefined;
-    if (sound.turbo !== 'none' || spec.turbo) {
+    if (spec.turbo) {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       const gain = ctx.createGain();
@@ -382,8 +384,16 @@ class GameAudio {
   }
 
   setMuted(muted: boolean) {
+    this.muted = muted;
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);
+    // Quloq balandlikni logarifmik sezadi: slayder kvadrat bo'yicha
+    this.master.gain.setTargetAtTime(muted ? 0 : 1.15 * this.volume ** 1.6, this.ctx.currentTime, 0.08);
+  }
+
+  /** 0..1 */
+  setVolume(volume: number) {
+    this.volume = volume;
+    this.setMuted(this.muted);
   }
 }
 

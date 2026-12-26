@@ -33,10 +33,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <h2>Nimadir xato ketdi</h2>
           <p className="muted">{error.message}</p>
           <div className="actions">
-            <button className="primary" onClick={() => location.reload()}>
+            <button className="cut" onClick={() => location.reload()}>
               Qayta yuklash
             </button>
-            <button onClick={reset}>Sozlamalarni tiklash</button>
+            <button className="cut ghost" onClick={reset}>Sozlamalarni tiklash</button>
           </div>
         </div>
       </div>

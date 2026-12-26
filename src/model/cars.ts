@@ -1,11 +1,10 @@
 /** Kod bilan yasalgan mashinalar: Huracán, Nexia, Cobalt, Mark II, Chaser, 280SX, M3. Oldi -Z. */
 import { BoxGeometry, CylinderGeometry, Group, Material, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
-import type { RimId, VehicleSpec } from '../vehicles/specs';
-import { add, addLoft, makeWheel, mat, plate, sample, tube, type RimStyle } from './parts';
+import type { VehicleSpec } from '../vehicles/specs';
+import { add, addLoft, mat, plate, sample, tube } from './parts';
 import type { MadeWheel } from './parts';
 
 interface Body {
-  rim: RimStyle;
   /** [z ulushi, pastki y, yelka y, ustki y, kenglik ulushi] */
   body: number[][];
   /** [z ulushi, tom y, pastki yarim kenglik ulushi, yuqori yarim kenglik ulushi] */
@@ -19,7 +18,6 @@ interface Body {
 }
 
 const NEXIA: Body = {
-  rim: 'multi',
   body: [
     [-0.5, 0.3, 0.55, 0.65, 0.8], [-0.475, 0.24, 0.62, 0.72, 0.9], [-0.4, 0.21, 0.7, 0.79, 0.97], [-0.22, 0.2, 0.84, 0.93, 1],
     [0, 0.2, 0.87, 0.95, 1], [0.28, 0.2, 0.9, 0.99, 1], [0.4, 0.23, 0.92, 1.01, 0.98], [0.48, 0.3, 0.9, 0.99, 0.92], [0.5, 0.36, 0.84, 0.94, 0.86],
@@ -34,7 +32,6 @@ const NEXIA: Body = {
 };
 
 const COBALT: Body = {
-  rim: 'twin',
   body: [
     [-0.5, 0.3, 0.62, 0.72, 0.78], [-0.475, 0.23, 0.7, 0.8, 0.9], [-0.39, 0.21, 0.8, 0.89, 0.97], [-0.23, 0.2, 0.94, 1.02, 1],
     [0, 0.2, 0.96, 1.04, 1], [0.3, 0.2, 1.02, 1.1, 1], [0.41, 0.23, 1.04, 1.12, 0.98], [0.485, 0.3, 1.0, 1.09, 0.91], [0.5, 0.37, 0.93, 1.02, 0.85],
@@ -49,7 +46,6 @@ const COBALT: Body = {
 };
 
 const MARK2: Body = {
-  rim: 'multi',
   body: [
     [-0.5, 0.31, 0.57, 0.67, 0.8], [-0.475, 0.24, 0.64, 0.73, 0.9], [-0.4, 0.21, 0.71, 0.79, 0.97], [-0.22, 0.2, 0.84, 0.92, 1],
     [0, 0.2, 0.87, 0.95, 1], [0.27, 0.2, 0.92, 1.0, 1], [0.4, 0.22, 0.94, 1.02, 0.985], [0.48, 0.29, 0.92, 1.0, 0.93], [0.5, 0.35, 0.86, 0.95, 0.88],
@@ -74,7 +70,6 @@ const CHASER: Body = {
 };
 
 const S13: Body = {
-  rim: 'twin',
   body: [
     [-0.5, 0.27, 0.5, 0.58, 0.78], [-0.48, 0.2, 0.57, 0.64, 0.9], [-0.4, 0.19, 0.64, 0.7, 0.97], [-0.2, 0.19, 0.74, 0.8, 1],
     [0, 0.19, 0.78, 0.86, 1], [0.28, 0.19, 0.84, 0.93, 1], [0.42, 0.21, 0.88, 0.97, 0.98], [0.49, 0.28, 0.84, 0.94, 0.92], [0.5, 0.34, 0.8, 0.9, 0.86],
@@ -88,7 +83,6 @@ const S13: Body = {
 };
 
 const M3: Body = {
-  rim: 'y',
   body: [
     [-0.5, 0.3, 0.58, 0.67, 0.82], [-0.475, 0.23, 0.66, 0.74, 0.92], [-0.4, 0.2, 0.74, 0.8, 0.98], [-0.2, 0.19, 0.86, 0.91, 1],
     [0, 0.19, 0.9, 0.97, 1], [0.28, 0.19, 0.93, 1.0, 1], [0.4, 0.22, 0.94, 1.02, 0.98], [0.48, 0.28, 0.9, 1.0, 0.93], [0.5, 0.34, 0.84, 0.95, 0.88],
@@ -104,7 +98,6 @@ const M3: Body = {
 const SHAPES: Partial<Record<VehicleSpec['id'], Body>> = { nexia: NEXIA, cobalt: COBALT, mark2: MARK2, chaser: CHASER, s13: S13, m3: M3 };
 
 const HURACAN: Body = {
-  rim: 'y',
   body: [
     [-0.5, 0.17, 0.3, 0.37, 0.72], [-0.46, 0.13, 0.42, 0.46, 0.86], [-0.34, 0.12, 0.6, 0.6, 0.98], [-0.2, 0.12, 0.68, 0.76, 0.96],
     [0, 0.12, 0.64, 0.8, 0.94], [0.2, 0.13, 0.78, 0.86, 0.99], [0.34, 0.15, 0.88, 0.9, 1], [0.46, 0.24, 0.84, 0.88, 0.97], [0.5, 0.33, 0.78, 0.84, 0.91],
@@ -118,15 +111,10 @@ const HURACAN: Body = {
 };
 
 export interface CarOptions {
-  rims: RimId;
-  rimSize: number;
-  rimColor: string;
-  disc: number;
-  tireWidth: number;
   caliper: Material;
 }
 
-export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: MeshStandardMaterial, opts: CarOptions) {
+export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: MeshStandardMaterial, _opts: CarOptions) {
   const shape = spec.style === 'super' ? HURACAN : (SHAPES[spec.id] ?? NEXIA);
   const sporty = shape === HURACAN;
   const jp = shape === MARK2 || shape === CHASER || shape === S13 || shape === M3;
@@ -458,12 +446,10 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
   const wheels: MadeWheel[] = [];
   for (const front of [true, false]) {
     for (const side of [-1, 1]) {
-      const style: RimStyle = opts.rims === 'stock' ? shape.rim : opts.rims;
-      const pivot = makeWheel(r, spec.wheelWidth + opts.tireWidth / 1000, style, { rimR: opts.rimSize > 0 ? opts.rimSize * 0.0127 : undefined, color: opts.rimColor || undefined, disc: opts.disc });
+      const pivot = new Group();
       pivot.position.set((side * spec.track) / 2, r, ((front ? -1 : 1) * WB) / 2);
       root.add(pivot);
       wheels.push({ pivot, front, left: side < 0, baseY: r, radius: r });
-      add(root, new BoxGeometry(0.05, r * 0.45, r * 0.26), opts.caliper, (side * spec.track) / 2 - side * 0.02, r + 0.02, pivot.position.z + r * 0.45);
     }
   }
   return { root, wheels };

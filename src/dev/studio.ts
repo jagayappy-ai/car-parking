@@ -146,6 +146,7 @@ const api = {
     catcher.visible = kind === 'none';
     scene.background = kind === 'floor' ? new Color('#8b9096') : null;
     renderer.setClearAlpha(kind === 'floor' ? 1 : 0);
+    document.documentElement.style.background = document.body.style.background = kind === 'floor' ? '' : 'transparent';
   },
   view({ yaw = 35, pitch = 12, dist = 8.2, fov = 30, at = [0, 0.62, 0] }: View = {}) {
     const w = window.innerWidth;

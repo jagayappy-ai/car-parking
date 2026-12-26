@@ -11,7 +11,6 @@ import {
   LatheGeometry,
   Material,
   Mesh,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   Shape,
@@ -24,7 +23,7 @@ import {
 import { patch } from './patch';
 
 export const mat = {
-  glass: new MeshPhysicalMaterial({ color: '#1b252c', roughness: 0.03, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.66, envMapIntensity: 1.6, side: DoubleSide }),
+  glass: new MeshStandardMaterial({ color: '#1b252c', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.66, envMapIntensity: 1.4, side: DoubleSide }),
   trim: new MeshStandardMaterial({ color: '#0e0f11', roughness: 0.55, metalness: 0.25, side: DoubleSide }),
   seat: new MeshStandardMaterial({ color: '#232427', roughness: 0.8 }),
   rubber: new MeshStandardMaterial({ color: '#0f1011', roughness: 0.93 }),

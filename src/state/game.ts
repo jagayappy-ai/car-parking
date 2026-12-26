@@ -10,6 +10,8 @@ const ORDER: CameraMode[] = ['chase', 'hood', 'cockpit', 'free'];
 interface Game {
   phase: Phase;
   paused: boolean;
+  /** O'yin sahnasi va mashina chizilishga tayyor */
+  ready: boolean;
   camera: CameraMode;
   resets: number;
   /** 2-o'yinchi: kamera, qayta qo'yish, eshiklar */
@@ -31,6 +33,7 @@ interface Game {
 export const useGame = create<Game>()((set, get) => ({
   phase: 'garage',
   paused: false,
+  ready: false,
   camera: 'chase',
   resets: 0,
   camera2: 'chase',

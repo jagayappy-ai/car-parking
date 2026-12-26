@@ -75,7 +75,7 @@ function Drive({ code, player }: { code: string; player: number }) {
       if (drift.current) drift.current.textContent = m.d > 0 ? `+${m.d}` : `${m.total}`;
       if (m.g !== shownGear) setGear((shownGear = m.g));
       haptics.update(m, controls.current.brake);
-      const key = `${state.car}:${state.engine}:${state.exhaust}:${state.turbo}`;
+      const key = `${state.car}:${state.exhaust}:${state.power}`;
       if (live.current.vehicle !== key) {
         live.current.vehicle = key;
         audio.setVehicle(vehicleById(state.car), state);
@@ -154,13 +154,13 @@ function Drive({ code, player }: { code: string; player: number }) {
           onPointerLeave={() => input('horn', 0)}
           onPointerCancel={() => input('horn', 0)}
         >
-          Signal
+          <span>Signal</span>
         </button>
-        <button onClick={() => command('door')}>Eshik</button>
-        <button onClick={() => command('camera')}>Kamera</button>
-        <button onClick={toggleSound}>Ovoz: {sound ? 'yoniq' : 'o‘chiq'}</button>
-        <button onClick={() => (tilt.current.zero = tilt.current.angle)}>Kalibrlash</button>
-        <button onClick={() => command('pause')}>Pauza</button>
+        <button onClick={() => command('door')}><span>Eshik</span></button>
+        <button onClick={() => command('camera')}><span>Kamera</span></button>
+        <button onClick={toggleSound}><span>{sound ? 'Ovoz bor' : 'Ovozsiz'}</span></button>
+        <button onClick={() => (tilt.current.zero = tilt.current.angle)}><span>To‘g‘rilash</span></button>
+        <button onClick={() => command('pause')}><span>Pauza</span></button>
       </header>
 
       <Pedal kind="brake" label="Tormoz" onChange={(v) => input('brake', v)} />
@@ -187,10 +187,10 @@ function Drive({ code, player }: { code: string; player: number }) {
         </div>
         <div className="lower">
           <svg ref={wheel} className="steering" viewBox="0 0 100 100" aria-hidden>
-            <circle cx="50" cy="50" r="43" fill="none" stroke="#6b6e74" strokeWidth="9" />
-            <path d="M10 50h28M62 50h28M50 62v28" stroke="#6b6e74" strokeWidth="7" />
-            <circle cx="50" cy="50" r="13" fill="#2a2c30" stroke="#6b6e74" strokeWidth="3" />
-            <rect x="47" y="2" width="6" height="11" fill="#bd4b32" />
+            <circle cx="50" cy="50" r="43" fill="none" stroke="#7d786b" strokeWidth="9" />
+            <path d="M10 50h28M62 50h28M50 62v28" stroke="#7d786b" strokeWidth="7" />
+            <circle cx="50" cy="50" r="13" fill="#2a2823" stroke="#7d786b" strokeWidth="3" />
+            <rect x="47" y="2" width="6" height="11" fill="#e0ab1f" />
           </svg>
           <Handbrake onChange={(on) => input('hand', on ? 1 : 0)} />
         </div>
@@ -214,13 +214,13 @@ function Drive({ code, player }: { code: string; player: number }) {
 
       <Pedal kind="gas" label="Gaz" onChange={(v) => input('gas', v)} />
 
-      {status === 'linked' && host && !driving && <div className="notice">Noutbukda transport tanlang va “Boshlash”ni bosing.</div>}
+      {status === 'linked' && host && !driving && <div className="notice">Noutbukda mashinani tanlab, «Boshlash» tugmasini bosing.</div>}
       {driving && host.paused && (
         <div className="notice">
           <b>Pauza</b>
-          <button onClick={() => command('pause')}>Davom etish</button>
-          <button onClick={() => command('reset')}>Mashinani tiklash</button>
-          <button onClick={() => command('garage')}>Garajga qaytish</button>
+          <button className="cut" onClick={() => command('pause')}>Davom etish</button>
+          <button className="cut ghost" onClick={() => command('reset')}>Mashinani tiklash</button>
+          <button className="cut ghost" onClick={() => command('garage')}>Garajga qaytish</button>
         </div>
       )}
       <div className="rotate">Telefonni yoniga buring</div>
@@ -254,12 +254,12 @@ export default function PultPage() {
 
   return (
     <div className="join">
-      <h1>Pult{params.get('p') === '2' ? ' · 2-o‘yinchi' : ''}</h1>
+      <h1>{params.get('p') === '2' ? '2-o‘yinchi' : 'Telefon — rul'}</h1>
       <label>
-        <span className="label">Noutbukdagi 6 xonali kod</span>
+        <span className="cap">Noutbukdagi 6 xonali kod</span>
         <input inputMode="numeric" autoComplete="off" value={code} placeholder="000000" onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
       </label>
-      <button className="primary" disabled={code.length !== 6} onClick={start}>
+      <button className="cut" disabled={code.length !== 6} onClick={start}>
         Boshlash
       </button>
       {denied && <p className="muted">Harakat sensoriga ruxsat berilmadi. Brauzer sozlamalaridan yoqib, sahifani qayta oching.</p>}

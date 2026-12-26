@@ -16,20 +16,26 @@ import {
   Vector3,
   type Material,
 } from 'three';
-import { DISC, type Tuning, type VehicleSpec } from '../vehicles/specs';
+import { ARCH_TRACK } from '../vehicles/setup';
+import type { RimId, Tuning, VehicleSpec } from '../vehicles/specs';
 import { buildRider } from './bike';
 import { buildPlaceholder } from './placeholder';
 import { buildCockpit, type Cockpit } from './cockpit';
-import { makeWheel, type RimStyle } from './parts';
+import { makeCaliper, makeFarWheel, makeRollingWheel, type WheelShape } from './wheel';
 import { applyPaint, applyTint, createMaterials, type CarMaterials, type MaterialKind } from './materials';
 import { baked, bakedCached, tessellated } from './tessellate';
 import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
 
 export interface VisualWheel {
-  /** Joyi, balandligi, burilishi va qiyaligi */
+  /** Joyi, balandligi va burilishi */
   pivot: Group;
+  /** Qiyaligi (camber) */
+  tilt: Group;
   /** Aylanadigan qism (kaliper bunga kirmaydi) */
   spin: Group;
+  baseX: number;
+  /** Zavod diskining radiusi */
+  rimR: number;
   front: boolean;
   left: boolean;
   baseY: number;
@@ -42,18 +48,29 @@ export interface VisualDoor {
   side: number;
 }
 
+/** Tanlangan disk o'lchami, shina kengligi va profili bilan g'ildirak o'lchamlari (metr). */
+export function wheelSize(w: Pick<VisualWheel, 'radius' | 'width' | 'rimR'>, t: Tuning) {
+  const wall = (w.radius - w.rimR) * (t.profile / 100);
+  const rimR = t.rimSize > 0 ? Math.min(w.radius * 0.93, t.rimSize * 0.0127) : w.rimR;
+  // Disk kattalashsa shina devori yupqalashadi: tashqi o'lcham o'zgarmaydi, uni faqat "profil" o'zgartiradi
+  const radius = Math.max(rimR + 0.022, w.rimR + wall);
+  return { rimR, radius, width: Math.max(0.12, w.width + t.rimWidth / 1000) };
+}
+
 /** Fizika g'ildiraklarni modeldagi joyida ishlatishi uchun aniqlangan o'lchamlar. */
-export function fitSpec(spec: VehicleSpec, visual: Visual): VehicleSpec {
+export function fitSpec(spec: VehicleSpec, visual: Visual, tune: Tuning): VehicleSpec & { raise: number } {
   const front = visual.wheels.filter((w) => w.front);
   const rear = visual.wheels.filter((w) => !w.front);
-  if (!front.length || !rear.length) return spec;
+  if (!front.length || !rear.length) return { ...spec, raise: 0 };
   const mean = (list: VisualWheel[], f: (w: VisualWheel) => number) => list.reduce((s, w) => s + f(w), 0) / list.length;
   const zf = mean(front, (w) => w.pivot.position.z);
   const wheelbase = mean(rear, (w) => w.pivot.position.z) - zf;
   // Model juda boshqacha (buzuq yoki teskari) bo'lsa jadvaldagi o'lcham ishonchliroq
-  if (Math.abs(wheelbase - spec.wheelbase) > spec.wheelbase * 0.25) return spec;
-  const track = spec.kind === 'bike' ? 0 : mean(visual.wheels, (w) => Math.abs(w.pivot.position.x)) * 2;
-  return { ...spec, axleZ: zf, wheelbase, track, wheelRadius: mean(visual.wheels, (w) => w.radius) };
+  if (Math.abs(wheelbase - spec.wheelbase) > spec.wheelbase * 0.25) return { ...spec, raise: 0 };
+  const track = spec.kind === 'bike' ? 0 : mean(visual.wheels, (w) => Math.abs(w.baseX)) * 2;
+  const stock = mean(visual.wheels, (w) => w.radius);
+  const wheelRadius = spec.kind === 'bike' ? stock : mean(visual.wheels, (w) => wheelSize(w, tune).radius);
+  return { ...spec, axleZ: zf, wheelbase, track, wheelRadius, raise: wheelRadius - stock };
 }
 
 export interface Visual {
@@ -72,8 +89,10 @@ export interface Visual {
   setDoors: (open: boolean) => void;
   /** Rul burchagi -1..1 (salon ko'rinishi) */
   setSteer: (steer: number) => void;
-  /** Eshik animatsiyasi */
-  tick: (dt: number) => void;
+  /** Eshik animatsiyasi; harakat bo'lsa true */
+  tick: (dt: number) => boolean;
+  /** Garajda turgan holat: balandlik va g'ildiraklar yerda (o'yinda buni fizika qiladi) */
+  settle: (tune: Tuning) => void;
 }
 
 /** Shundan uzoqda sodda model chiziladi (metr) */
@@ -131,8 +150,14 @@ interface Base {
   near: Group;
   far: Group | null;
   wheels: VisualWheel[];
-  /** Zavod g'ildiragi: disk va shina alohida almashtirilishi uchun */
-  stock: Map<VisualWheel, Object3D[]>;
+  /** Zavod g'ildiragi: disk va shina alohida almashtirilishi uchun. body — masshtablanadigan guruhlar */
+  stock: Map<VisualWheel, { body: Object3D[]; tires: Object3D[]; caliper: Object3D | null }>;
+  /** Diskning teksturali materiallari (rang ko'paytiriladi) */
+  rimMats: MeshStandardMaterial[];
+  /** Zavod qanoti alohida tugun bo'lsa */
+  spoiler: Object3D | null;
+  /** Kod bilan yasalgan mashinaning zavod diski */
+  design: Partial<WheelShape> | null;
   doors: VisualDoor[] | null;
   /** Aylanadigan qismlar: ezilish va eshik ajratishga kirmaydi */
   rolling: Set<Object3D>;
@@ -147,9 +172,11 @@ interface Base {
 const wheelNode = (front: boolean, left: boolean, at: Vector3, radius: number, width: number): VisualWheel => {
   const pivot = new Group();
   pivot.position.copy(at);
+  const tilt = new Group();
   const spin = new Group();
-  pivot.add(spin);
-  return { pivot, spin, front, left, baseY: at.y, radius, width };
+  tilt.add(spin);
+  pivot.add(tilt);
+  return { pivot, tilt, spin, front, left, baseX: at.x, baseY: at.y, radius, width, rimR: radius * 0.7 };
 };
 
 // ------------------------------------------------------------------ 1) npm run optimize natijasi
@@ -169,6 +196,7 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
   const source = glb.clone(true);
   source.updateMatrixWorld(true);
   const tails: MeshStandardMaterial[] = [mats.tail, mats.redglass];
+  const rimMats: MeshStandardMaterial[] = [];
   const skins: MeshPhysicalMaterial[] = [];
   const swapped = new Map<Material, Material>();
   const swap = (m: Material): Material => {
@@ -194,6 +222,7 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
         own.emissiveMap = own.map;
       }
       if (kind === 'tire') own.roughness = Math.max(0.85, own.roughness);
+      if (kind === 'rim') rimMats.push(own);
       next = kind === 'rim' || kind === 'tire' || kind === 'disc' ? own : patch(own, kind === 'tail' || kind === 'head' ? { light: kind } : {});
     } else next = mats[(kind || 'plain') as MaterialKind] ?? mats.plain;
     swapped.set(m, next);
@@ -207,13 +236,13 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
   const near = new Group();
   const far = new Group();
   const wheels: VisualWheel[] = [];
-  const stock = new Map<VisualWheel, Object3D[]>();
+  const stock: Base['stock'] = new Map();
   const rolling = new Set<Object3D>();
   const take = (name: string) => source.getObjectByName(name);
   for (const [key, w] of Object.entries(meta.wheels)) {
     const wheel = wheelNode(key[0] === 'F', key[1] === 'L', new Vector3(...w.c), w.r, w.w);
     wheel.pivot.updateMatrixWorld(true);
-    const parts: Object3D[] = [];
+    const tires: Object3D[] = [];
     const lod = new LOD();
     const close = new Group();
     const spinNode = take(`wheel_${key}`);
@@ -222,10 +251,17 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
     shift.position.set(-w.c[0], -w.c[1], -w.c[2]);
     if (spinNode) {
       shift.add(spinNode);
-      parts.push(spinNode);
+      const rims = new Box3();
+      for (const mesh of meshesOf(spinNode)) {
+        const m = materialsOf(mesh)[0];
+        if (m === mats.tire || m.name.startsWith('tire::')) tires.push(mesh);
+        else if (m === mats.rim || m.name.startsWith('rim::')) rims.expandByObject(mesh);
+      }
+      if (!rims.isEmpty()) wheel.rimR = Math.min(w.r * 0.92, rims.getSize(new Vector3()).y / 2);
     }
     close.add(shift);
     lod.addLevel(close, 0);
+    const scaled: Object3D[] = spinNode ? [close] : [];
     const farNode = take(`far_wheel_${key}`);
     if (farNode) {
       const away = new Group();
@@ -233,6 +269,7 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
       s2.add(farNode);
       away.add(s2);
       lod.addLevel(away, FAR_AT);
+      if (spinNode) scaled.push(away);
       const s3 = shift.clone(false);
       s3.add(shadowProxy(farNode, 0.012));
       wheel.spin.add(s3);
@@ -241,10 +278,10 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
     if (hub) {
       const s4 = shift.clone(false);
       s4.add(hub);
-      wheel.pivot.add(s4);
+      wheel.tilt.add(s4);
     }
     wheel.pivot.traverse((o) => rolling.add(o));
-    stock.set(wheel, parts);
+    stock.set(wheel, { body: scaled, tires, caliper: hub ?? null });
     wheels.push(wheel);
   }
 
@@ -282,12 +319,14 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
     pivot.traverse((o) => rolling.add(o));
     steering = { pivot, axis: new Vector3(...meta.steering.axis).normalize() };
   }
+  const spoiler = take('spoiler') ?? null;
+  if (spoiler) near.add(spoiler);
   const farBody = take('far_body');
   if (farBody) far.add(farBody);
   const rim = meta.rim
     ? { color: new Color().setRGB(...meta.rim.color, LinearSRGBColorSpace), metalness: Math.max(0.5, meta.rim.mr[0]), roughness: Math.min(0.5, Math.max(0.12, meta.rim.mr[1])) }
     : RIM;
-  return { near, far: farBody ? far : null, wheels, stock, doors, rolling, steering, rim, tails, skins, deformable: true };
+  return { near, far: farBody ? far : null, wheels, stock, doors, rolling, steering, rim, rimMats, spoiler, design: null, tails, skins, deformable: true };
 }
 
 // ------------------------------------------------------------------ 2) ishlovsiz GLB (public/models/<id>.glb ga tashlangan)
@@ -404,25 +443,27 @@ function rawBase(glb: Group, spec: VehicleSpec, mats: CarMaterials): Base {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
   }
-  return { near, far: null, wheels, stock: new Map(wheels.map((w) => [w, [...w.spin.children]])), doors: null, rolling, steering: null, rim: RIM, tails: [mats.tail, mats.redglass], skins: [], deformable: false };
+  return { near, far: null, wheels, stock: new Map(wheels.map((w) => [w, { body: [w.spin.children[0]].filter(Boolean), tires: [], caliper: null }])), doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, design: null, tails: [mats.tail, mats.redglass], skins: [], deformable: false };
 }
 
 // ------------------------------------------------------------------ 3) kod bilan yasalgan model
 
-function builtBase(spec: VehicleSpec, tune: Tuning, mats: CarMaterials): Base {
-  const { root, wheels: made } = buildPlaceholder(spec, mats.paint, mats.tail, {
-    rims: tune.rims, rimSize: tune.rimSize, rimColor: tune.rimColor, disc: DISC[tune.disc].k, tireWidth: tune.tireWidth, caliper: mats.caliper,
-  });
+function builtBase(spec: VehicleSpec, mats: CarMaterials): Base {
+  const { root, wheels: made } = buildPlaceholder(spec, mats.paint, mats.tail, { caliper: mats.caliper });
   const rolling = new Set<Object3D>();
   const wheels = made.map((w) => {
     const wheel = wheelNode(w.front, w.left, w.pivot.position, w.radius, spec.wheelWidth);
+    w.pivot.removeFromParent();
     root.add(wheel.pivot);
-    w.pivot.position.set(0, 0, 0);
-    wheel.spin.add(w.pivot);
+    if (spec.kind === 'bike') {
+      w.pivot.position.set(0, 0, 0);
+      wheel.spin.add(w.pivot);
+    }
     wheel.pivot.traverse((o) => rolling.add(o));
     return wheel;
   });
-  return { near: root, far: null, wheels, stock: new Map(wheels.map((w) => [w, [...w.spin.children]])), doors: null, rolling, steering: null, rim: RIM, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
+  const stock: Base['stock'] = new Map(wheels.map((w) => [w, { body: spec.kind === 'bike' ? [...w.spin.children] : [], tires: [], caliper: null }]));
+  return { near: root, far: null, wheels, stock, doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, design: { style: 'twin', depth: 0.3 }, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
 }
 
 // ------------------------------------------------------------------ eshiklar va zarba uchun tayyorlash
@@ -581,7 +622,7 @@ export function buildVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning):
 function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visual {
   const mats = createMaterials();
   const optimized = ((glb?.userData.driftOptimized as number | undefined) ?? 0) >= 2;
-  const base = glb && optimized ? optimizedBase(glb, mats) : glb ? rawBase(glb, spec, mats) : builtBase(spec, tune, mats);
+  const base = glb && optimized ? optimizedBase(glb, mats) : glb ? rawBase(glb, spec, mats) : builtBase(spec, mats);
   const { near, far, wheels, rolling } = base;
 
   const root = new Group();
@@ -665,9 +706,22 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
           p.uKeyTo.value.set(t.color);
         }
       }
-      if (!last) applyTint(mats.glass, 0);
+      if (changed(t, 'color2')) (mats.paint.userData.paint as PaintUniforms).uShift.value.set(t.color2);
+      if (changed(t, 'tint')) applyTint(mats.glass, t.tint);
+      if (changed(t, 'headColor')) {
+        mats.head.emissive.set(t.headColor);
+        mats.head.color.set('#ffffff').lerp(mats.head.emissive, 0.35);
+      }
       if (changed(t, 'caliper')) mats.caliper.color.set(t.caliper);
-      if (changed(t, 'rims', 'rimSize', 'rimColor', 'disc', 'tireWidth')) fitWheels(t);
+      if (changed(t, 'rimColor')) {
+        if (t.rimColor) mats.rim.color.set(t.rimColor);
+        else mats.rim.color.copy(base.rim.color);
+        mats.rim.metalness = t.rimColor ? 0.85 : base.rim.metalness;
+        mats.rim.roughness = t.rimColor ? 0.26 : base.rim.roughness;
+        for (const m of base.rimMats) m.color.set(t.rimColor || '#ffffff');
+      }
+      if (changed(t, 'rims', 'rimSize', 'rimWidth', 'rimDepth', 'tires', 'profile', 'tireText', 'tireTextColor', 'arches', 'camber')) fitWheels(t);
+      if (base.spoiler && changed(t, 'spoiler')) base.spoiler.visible = t.spoiler === 'stock';
       last = t;
     },
     setBrake(on) {
@@ -678,42 +732,74 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
       if (base.steering) base.steering.pivot.quaternion.setFromAxisAngle(base.steering.axis, -steer * 2.2);
     },
     tick(dt) {
-      if (door.t === door.target) return;
+      if (door.t === door.target) return false;
       const step = dt * 1.9;
       door.t += Math.max(-step, Math.min(step, door.target - door.t));
       openDoors();
+      return true;
+    },
+    settle(t) {
+      let raise = 0;
+      for (const w of wheels) raise += (wheelSize(w, t).radius - w.radius) / wheels.length;
+      const ride = t.rideHeight / 100 + (spec.kind === 'bike' ? 0 : raise);
+      root.position.y = ride;
+      for (const w of wheels) w.pivot.position.y = (spec.kind === 'bike' ? w.radius : wheelSize(w, t).radius) - ride;
     },
   };
 
-  const custom = new Map<VisualWheel, Object3D>();
-  /** Tanlangan disk/shina: zavod g'ildiragi yashirilib, o'rniga kod bilan yasalgani qo'yiladi. */
+  const custom = new Map<VisualWheel, Object3D[]>();
+  /**
+   * Disk va shina. Zavod diski (GLB) qolsa: o'lchami masshtablanadi, shinasi esa kerak bo'lsa yangisiga almashadi.
+   * Boshqa disk tanlansa yoki modelda alohida disk bo'lmasa — wheel.ts yasaydi.
+   */
   function fitWheels(t: Tuning) {
-    const plain = t.rims === 'stock' && t.rimSize === 0 && t.tireWidth === 0;
-    if (t.rimColor) mats.rim.color.set(t.rimColor);
-    else mats.rim.color.copy(base.rim.color);
-    mats.rim.metalness = t.rimColor ? 0.9 : base.rim.metalness;
-    mats.rim.roughness = t.rimColor ? 0.24 : base.rim.roughness;
     for (const w of wheels) {
-      const old = custom.get(w);
-      if (old) {
-        old.removeFromParent();
-        old.traverse((o) => (o as Mesh).isMesh && (o as Mesh).geometry.dispose());
-        custom.delete(w);
+      const { rimR, width, radius } = wheelSize(w, t);
+      const side = w.left ? -1 : 1;
+      if (spec.kind === 'car') {
+        w.pivot.position.x = w.baseX + side * (ARCH_TRACK[t.arches] / 2);
+        w.tilt.rotation.z = (-side * t.camber * Math.PI) / 180;
       }
-      // Modelda alohida g'ildirak bo'lmasa (skaner) doim kod bilan yasalgani qo'yiladi
-      const own = base.stock.get(w) ?? [];
-      const factory = plain && own.length > 0;
-      for (const o of own) o.visible = factory;
-      if (factory) continue;
-      const style: RimStyle = t.rims === 'stock' ? 'y' : t.rims;
-      const wheel = makeWheel(w.radius, w.width + t.tireWidth / 1000, style, {
-        rimR: t.rimSize > 0 ? Math.min(w.radius * 0.9, t.rimSize * 0.0127) : undefined,
-        color: t.rimColor || undefined,
-        disc: DISC[t.disc].k,
-      });
-      wheel.traverse((o) => (o as Mesh).isMesh && ((o as Mesh).castShadow = !far));
-      w.spin.add(wheel);
-      custom.set(w, wheel);
+      for (const old of custom.get(w) ?? []) old.removeFromParent();
+      custom.delete(w);
+      const own = base.stock.get(w) ?? { body: [], tires: [], caliper: null };
+      const factoryRim = t.rims === 'stock' && own.body.length > 0;
+      for (const o of own.body) {
+        o.visible = factoryRim;
+        o.scale.set(width / w.width, rimR / w.rimR, rimR / w.rimR);
+      }
+      if (spec.kind === 'bike') {
+        for (const o of own.body) o.scale.setScalar(1);
+        continue;
+      }
+      const sameTire = factoryRim && t.tires === 'normal' && t.profile === 100 && t.rimSize === 0 && t.rimWidth === 0 && !t.tireText;
+      for (const o of own.tires) o.visible = sameTire;
+      if (sameTire) continue;
+      const design = base.design ?? { style: 'five' as const, depth: 0.4 };
+      const shape: WheelShape = {
+        radius,
+        width,
+        rimR,
+        depth: t.rims === 'stock' && t.rimDepth === 0.5 ? (design.depth ?? 0.4) : t.rimDepth,
+        style: t.rims === 'stock' ? ((design.style ?? 'five') as Exclude<RimId, 'stock'>) : t.rims,
+        centerLock: design.centerLock,
+        tire: t.tires,
+        text: t.tireText || (t.rims === 'stock' ? (design.text ?? '') : ''),
+        textColor: t.tireText ? t.tireTextColor : (design.textColor ?? t.tireTextColor),
+        side,
+        tireOnly: factoryRim,
+      };
+      const lod = new LOD();
+      lod.addLevel(makeRollingWheel(shape, mats), 0);
+      if (!factoryRim) lod.addLevel(makeFarWheel(radius, width, rimR, mats), FAR_AT);
+      w.spin.add(lod);
+      const made: Object3D[] = [lod];
+      if (!factoryRim && !own.caliper) {
+        const caliper = makeCaliper(shape, w.front, mats.caliper);
+        w.tilt.add(caliper);
+        made.push(caliper);
+      }
+      custom.set(w, made);
     }
   }
 

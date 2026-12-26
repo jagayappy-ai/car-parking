@@ -4,6 +4,14 @@ Davom ettirish: avval PROMPT.md ni, keyin shu faylni o'qi. Belgilar: [ ] qilinma
 
 Tartib: 0, 1, 2, 6, 4, 5, 3 (avval M3 GTR), 7, 8, 9, 10.
 
+## Ish tartibi (foydalanuvchining oxirgi ko'rsatmasi, 2026-12-26)
+- Tasdiq kutilmaydi, savol berilmaydi, hammasi oxirigacha qilinadi
+- Garaj va tyuning tugagach: build, commit, push. Keyin M3 GTR (kamida 3 marta solishtirib tuzatish), sifati yaxshi bo'lsa keyingilari
+- Qolgan mashinalar 5 tadan: har biri skrinshot bilan tekshiriladi, har 5 tasidan keyin build, commit, push va shu fayl yangilanadi
+- Keyin ovozlar, to'liq tekshiruv, oxirgi push va deploy
+- Biror joyda tiqilib qolinsa shu yerga yozib, keyingisiga o'tiladi, oxirida qaytiladi
+- Foydalanuvchiga faqat hammasi tugagach yoziladi: Vercel silkasi, GitHub silkasi, nima to'liq chiqmagani (PROMPT.md 10-banddagi ovoz jadvali bilan)
+
 ## 0. Boshlashdan oldin
 - [x] PROMPT.md ga matn to'liq saqlandi
 - [x] PROGRESS.md ochildi
@@ -48,15 +56,16 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 - [x] Tutun, shina izi, "Ta'mirlash" qolgan
 
 ## 4. Yangi dizayn
-- [ ] 3D garaj (g'isht, plitka, tokcha, asbob, shina, tom yorug'ligi, polda aks, sichqoncha)
-- [ ] Strelkalar va klaviatura
-- [ ] Bo'lakli ko'rsatkichlar (Tezlik, Boshqaruv, Tezlanish, Tormoz, Drift) real sozlamadan
-- [ ] C/B/A/S filtri, SOZLASH, KO'RINISH
-- [ ] Rejim kartalari: Drift, Erkin, Do'st bilan
-- [ ] Tepada: nom, telefon holati, sozlamalar, "Ovozini eshitish"
-- [ ] Hamma mashinalar ekrani (kartalar, qidiruv, filtr, 3D dan render rasmlar)
-- [ ] Telefon rul ekrani shu uslubda
-- [ ] 1366x768 va 1920x1080 da kesilmaydi
+- [x] 3D garaj (src/scene/garage/): g'isht devor, plitka pol, tokchalar, dastgoh, asboblar, shinalar, tom chiroqlari, polda aks; sichqoncha bilan aylanadi, g'ildirakchasi bilan yaqinlashadi
+- [x] Strelkalar va klaviatura (chap/o'ng, Enter — boshlash, Esc — yopish)
+- [x] Bo'lakli ko'rsatkichlar: src/vehicles/setup.ts dagi hisobdan (0-100 simulyatsiya bilan solishtirilgan)
+- [x] C/B/A/S filtri, SOZLASH, KO'RINISH
+- [x] Rejim kartalari: Drift, Erkin, Do'st bilan (rasmlari o'yinning o'zidan: public/ui/)
+- [x] Tepada: nom, telefon holati (kod shu yerda ham ochiladi), sozlamalar, "Ovozini eshitish"
+- [x] Hamma mashinalar ekrani: och kartalar, qidiruv, klass/yuritma/marka filtri, rasmlar 3D modeldan (npm run cards)
+- [x] Telefon rul ekrani, kirish oynasi, pauza, HUD shu uslubda
+- [x] 1366x768 va 1920x1080 da kesilmaydi (o'lchamlar rem da, ikkala ekranda bir xil nisbat)
+- Shaderlar orqa fonda yig'iladi: o'yin boshlanishi 19 s dan 3.5 s ga tushdi, o'rta grafikada 51-57 FPS
 
 ## 5. Tyuning
 - [ ] Disk 12+ xil, rang, o'lcham, kenglik, chuqurlik

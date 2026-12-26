@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
-import { Group, PCFShadowMap, PerspectiveCamera } from 'three';
+import { Group, PCFShadowMap, PerspectiveCamera, SpotLight } from 'three';
 import { useGame } from '../state/game';
 import { useSettings } from '../state/settings';
 import { vehicleById } from '../vehicles/specs';
@@ -17,7 +17,7 @@ import { CameraRig } from './CameraRig';
 import { Atmosphere } from './Atmosphere';
 import { Effects } from './Effects';
 import { Effects3D } from './fx';
-import { SplitView } from './SplitView';
+import { Screen, warmUp } from './Screen';
 import { useLink } from '../host/net';
 
 const QUALITY = {
@@ -33,6 +33,25 @@ function Particles({ fx }: { fx: Effects3D }) {
   return <primitive object={fx.group} />;
 }
 
+/** Fara nuri: sahnada boshidanoq turadi (keyin qo'shilsa hamma shader qaytadan yig'iladi), mashina uni o'zi bilan olib yuradi. */
+function makeBeam() {
+  // Nur balandroq joylangan va masofa bilan so'nmaydi: yo'l 40-50 m gacha tekis yoritiladi.
+  return new SpotLight('#eef3ff', 0, 100, 0.75, 0.8, 0);
+}
+
+/** Yo'l, daraxt va boshqa narsalarning shaderlari orqa fonda yig'iladi; shu paytda ekranda "Yuklanmoqda" turadi. */
+function Warm({ onReady }: { onReady: () => void }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let alive = true;
+    void warmUp(gl, scene, camera, scene, useSettings.getState().quality === 'low').then(() => alive && onReady());
+    return () => {
+      alive = false;
+    };
+  }, [gl, scene, camera, onReady]);
+  return null;
+}
+
 export default function GameScene() {
   const quality = useSettings((s) => s.quality);
   const paused = useGame((s) => s.paused);
@@ -40,7 +59,7 @@ export default function GameScene() {
   const [{ spec, tune, drift }] = useState(() => {
     const s = useSettings.getState();
     setWeather(s.weather === 'rain', true);
-    return { spec: vehicleById(s.car), tune: s.tunings[s.car], drift: s.mode === 'drift' };
+    return { spec: vehicleById(s.car), tune: s.tunings[s.car], drift: s.mode !== 'free' };
   });
   const rain = useSettings((s) => s.weather);
   useEffect(() => {
@@ -55,6 +74,18 @@ export default function GameScene() {
   const tune2 = useMemo(() => useSettings.getState().tunings[car2], [car2]);
   const cams = useMemo<[PerspectiveCamera, PerspectiveCamera]>(() => [new PerspectiveCamera(56, 1, 0.3, 900), new PerspectiveCamera(56, 1, 0.3, 900)], []);
   const fx = useMemo(() => new Effects3D(), []);
+  const beams = useMemo(() => [makeBeam(), makeBeam()], []);
+  const hold = useRef(true);
+  const [world, setWorld] = useState(false);
+  const [car, setCar] = useState(false);
+  const ready = world && car;
+  const onWorld = useMemo(() => () => setWorld(true), []);
+  const onCar = useMemo(() => () => setCar(true), []);
+  useEffect(() => {
+    hold.current = !ready;
+    useGame.setState({ ready });
+    return () => useGame.setState({ ready: false });
+  }, [ready]);
   const [scale, setScale] = useState(1);
   const q = QUALITY[quality];
   groundQuality.value = quality === 'low' ? 0 : 1;
@@ -67,7 +98,7 @@ export default function GameScene() {
       shadows={{ type: PCFShadowMap }}
       dpr={Math.max(0.8, Math.min(window.devicePixelRatio, q.dpr) * scale)}
       camera={{ fov: 56, near: 0.3, far: 900, position: [SPAWN.x, y + 3, SPAWN.z + 7] }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: quality === 'low', powerPreference: 'high-performance' }}
     >
       <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => setScale((s) => Math.max(0.65, s - 0.15))} />
       <Suspense fallback={null}>
@@ -75,15 +106,21 @@ export default function GameScene() {
         <Physics timeStep={1 / 60} paused={paused} updatePriority={-50}>
           <World radius={q.radius} two={two} />
           {drift && <DriftArena />}
-          <Vehicle spec={spec} tune={tune} target={target} fx={fx} />
-          {two && <Vehicle key={car2} player={1} spec={spec2} tune={tune2} target={target2} fx={fx} />}
+          <Vehicle spec={spec} tune={tune} target={target} fx={fx} beam={beams[0]} onReady={onCar} />
+          {two && <Vehicle key={car2} player={1} spec={spec2} tune={tune2} target={target2} fx={fx} beam={beams[1]} />}
         </Physics>
+        {beams.slice(0, two ? 2 : 1).map((b, i) => (
+          <group key={i}>
+            <primitive object={b} />
+            <primitive object={b.target} />
+          </group>
+        ))}
         <Particles fx={fx} />
         <Rain count={q.rain} />
         <CameraRig target={target} spec={spec} camera={two ? cams[0] : undefined} />
         {two && <CameraRig target={target2} spec={spec2} player={1} camera={cams[1]} />}
-        {two && <SplitView cameras={cams} />}
-        {quality !== 'low' && !two && <Effects quality={quality} />}
+        {quality === 'high' && !two && ready ? <Effects quality={quality} /> : <Screen cameras={two ? cams : undefined} direct={quality === 'low'} samples={two ? 2 : 4} hold={hold} />}
+        <Warm onReady={onWorld} />
       </Suspense>
     </Canvas>
   );
