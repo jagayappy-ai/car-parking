@@ -199,6 +199,15 @@ export const ball = (parent: Object3D, p: number[], radius: number, material: Ma
 
 export type RimStyle = 'y' | 'multi' | 'twin' | 'bike' | 'mesh' | 'deep';
 
+/** Kod bilan yasalgan modelning g'ildiragi */
+export interface MadeWheel {
+  pivot: Group;
+  front: boolean;
+  left: boolean;
+  baseY: number;
+  radius: number;
+}
+
 export interface WheelOptions {
   /** disk radiusi (metr); berilmasa uslubga qarab */
   rimR?: number;

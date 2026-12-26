@@ -14,7 +14,8 @@ function Turntable() {
   const car = useSettings((s) => s.car);
   const tune = useSettings((s) => s.tunings[s.car]);
   const spec = vehicleById(car);
-  const visual = useVisual(spec, tune);
+  const built = useVisual(spec, tune);
+  const visual = built?.visual;
   const group = useRef<Group>(null);
   const gl = useThree((s) => s.gl);
   const spin = useRef({ drag: false, speed: 0.28 });
@@ -22,7 +23,7 @@ function Turntable() {
   const eye = useRef(new Vector3());
 
   useEffect(() => {
-    if (damage) syncDamage(damage, visual.u);
+    if (visual) syncDamage(damage, visual.u);
   }, [damage, car, visual]);
   useEffect(() => () => useGame.getState().setInside(false), []);
   useEffect(() => {
@@ -48,6 +49,7 @@ function Turntable() {
 
   useFrame(({ camera, clock }, dt) => {
     const g = useGame.getState();
+    if (!visual) return;
     visual.setDoors(g.doors);
     visual.tick(dt);
     const inside = g.inside && spec.kind === 'car' && !!visual.cockpit;
@@ -83,7 +85,7 @@ function Turntable() {
   return (
     <group ref={group} rotation-y={-0.6}>
       <group position-y={tune.rideHeight / 100}>
-        <primitive object={visual.root} />
+        {visual && <primitive object={visual.root} />}
       </group>
     </group>
   );

@@ -1,33 +1,40 @@
-/** GLB yoki vaqtinchalik modelni o'yinga moslaydi: o'lcham, bo'yoq, g'ildiraklar. */
+/** GLB yoki kod bilan yasalgan modelni o'yinga moslaydi: bo'yoq, g'ildiraklar, eshiklar, uzoq ko'rinish, zarba. */
 import {
   Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
-  DoubleSide,
   Group,
+  LinearSRGBColorSpace,
+  LOD,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   Vector3,
   type Material,
 } from 'three';
-import { DISC, type Paint, type Tuning, type VehicleSpec } from '../vehicles/specs';
+import { DISC, type Tuning, type VehicleSpec } from '../vehicles/specs';
+import { buildRider } from './bike';
 import { buildPlaceholder } from './placeholder';
 import { buildCockpit, type Cockpit } from './cockpit';
 import { makeWheel, type RimStyle } from './parts';
-import { bakedCached, tessellated } from './tessellate';
-import { bindDamage, createDamageUniforms, patch, type DamageUniforms } from './patch';
+import { applyPaint, applyTint, createMaterials, type CarMaterials, type MaterialKind } from './materials';
+import { baked, bakedCached, tessellated } from './tessellate';
+import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
 
 export interface VisualWheel {
-  pivot: Object3D;
+  /** Joyi, balandligi, burilishi va qiyaligi */
+  pivot: Group;
+  /** Aylanadigan qism (kaliper bunga kirmaydi) */
+  spin: Group;
   front: boolean;
   left: boolean;
   baseY: number;
   radius: number;
-  width?: number;
+  width: number;
 }
 
 export interface VisualDoor {
@@ -35,27 +42,50 @@ export interface VisualDoor {
   side: number;
 }
 
+/** Fizika g'ildiraklarni modeldagi joyida ishlatishi uchun aniqlangan o'lchamlar. */
+export function fitSpec(spec: VehicleSpec, visual: Visual): VehicleSpec {
+  const front = visual.wheels.filter((w) => w.front);
+  const rear = visual.wheels.filter((w) => !w.front);
+  if (!front.length || !rear.length) return spec;
+  const mean = (list: VisualWheel[], f: (w: VisualWheel) => number) => list.reduce((s, w) => s + f(w), 0) / list.length;
+  const zf = mean(front, (w) => w.pivot.position.z);
+  const wheelbase = mean(rear, (w) => w.pivot.position.z) - zf;
+  // Model juda boshqacha (buzuq yoki teskari) bo'lsa jadvaldagi o'lcham ishonchliroq
+  if (Math.abs(wheelbase - spec.wheelbase) > spec.wheelbase * 0.25) return spec;
+  const track = spec.kind === 'bike' ? 0 : mean(visual.wheels, (w) => Math.abs(w.pivot.position.x)) * 2;
+  return { ...spec, axleZ: zf, wheelbase, track, wheelRadius: mean(visual.wheels, (w) => w.radius) };
+}
+
 export interface Visual {
   root: Group;
   wheels: VisualWheel[];
   doors: VisualDoor[];
   cockpit: Cockpit | null;
-  /** Ezilish shaderi ishlaydigan model (GLB bo'lsa — faqat optimallashtirilgani) */
+  /** Ezilish shaderi ishlaydigan model */
   deformable: boolean;
   /** Shu modelning ezilish/yoriq uniformlari */
   u: DamageUniforms;
+  mats: CarMaterials;
+  /** Tyuningdan faqat o'zgargan qismini yangilaydi */
+  apply: (tune: Tuning) => void;
   setBrake: (on: boolean) => void;
-  setPaint: (color: string, finish: Paint) => void;
-  setCaliper: (color: string) => void;
   setDoors: (open: boolean) => void;
+  /** Rul burchagi -1..1 (salon ko'rinishi) */
+  setSteer: (steer: number) => void;
   /** Eshik animatsiyasi */
   tick: (dt: number) => void;
 }
+
+/** Shundan uzoqda sodda model chiziladi (metr) */
+const FAR_AT = 30;
 
 const WHEEL = /wheel|tyre|tire|(^|[^a-z])rim|koleso|whl/i;
 const NOT_WHEEL = /steer|arch|well|house|guard|base|caliper|spare|fender|interior/i;
 const PAINT = /car.?paint|paint|body|exterior|carros|kuzov|coat|livery/i;
 const NOT_PAINT = /glass|window|light|lamp|chrome|tire|tyre|wheel|interior|seat|black|plastic|rubber|mirror|logo|badge|carbon|grill|leather|brake|caliper|exhaust|engine|under/i;
+
+const IDENTITY = new Matrix4();
+const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
 
 function meshesOf(root: Object3D) {
   const list: Mesh[] = [];
@@ -65,9 +95,202 @@ function meshesOf(root: Object3D) {
   return list;
 }
 
-const IDENTITY = new Matrix4();
+/** Faqat soya xaritasida chiziladigan material: ekranda ko'rinmaydi. */
+const shadowOnly = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const shrunk = new WeakMap<BufferGeometry, BufferGeometry>();
 
-const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
+/**
+ * Soya tashlovchi sodda model: aniq model sirtidan ichkariroqqa siqiladi, aks holda u aniq kuzovning o'ziga
+ * tishli soya tashlaydi.
+ */
+function shadowProxy(source: Object3D, inset: number) {
+  const proxy = source.clone(true);
+  for (const mesh of meshesOf(proxy)) {
+    let g = shrunk.get(mesh.geometry);
+    if (!g) {
+      g = baked(mesh.geometry, IDENTITY);
+      const p = g.getAttribute('position');
+      const n = g.getAttribute('normal');
+      // Tugunda masshtab bo'lsa (siqilgan GLB) siljish metrda qolishi uchun unga bo'linadi
+      const k = inset / Math.max(1e-6, mesh.getWorldScale(new Vector3()).x);
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) - n.getX(i) * k, p.getY(i) - n.getY(i) * k, p.getZ(i) - n.getZ(i) * k);
+      shrunk.set(mesh.geometry, g);
+    }
+    mesh.geometry = g;
+    mesh.material = shadowOnly;
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+  }
+  return proxy;
+}
+
+const RIM = { color: new Color('#c9ccd1'), metalness: 0.95, roughness: 0.24 };
+
+/** Modelning umumiy ko'rinishi: qaysi manbadan kelganidan qat'i nazar shu shaklga keltiriladi. */
+interface Base {
+  near: Group;
+  far: Group | null;
+  wheels: VisualWheel[];
+  /** Zavod g'ildiragi: disk va shina alohida almashtirilishi uchun */
+  stock: Map<VisualWheel, Object3D[]>;
+  doors: VisualDoor[] | null;
+  /** Aylanadigan qismlar: ezilish va eshik ajratishga kirmaydi */
+  rolling: Set<Object3D>;
+  steering: { pivot: Group; axis: Vector3 } | null;
+  /** Zavod diskining rangi (tyuningda rang tanlanmagan bo'lsa) */
+  rim: { color: Color; metalness: number; roughness: number };
+  tails: MeshStandardMaterial[];
+  skins: MeshPhysicalMaterial[];
+  deformable: boolean;
+}
+
+const wheelNode = (front: boolean, left: boolean, at: Vector3, radius: number, width: number): VisualWheel => {
+  const pivot = new Group();
+  pivot.position.copy(at);
+  const spin = new Group();
+  pivot.add(spin);
+  return { pivot, spin, front, left, baseY: at.y, radius, width };
+};
+
+// ------------------------------------------------------------------ 1) npm run optimize natijasi
+
+interface OptimizedMeta {
+  driftOptimized: number;
+  wheels: Record<string, { c: [number, number, number]; r: number; w: number }>;
+  doorNodes?: boolean;
+  steering?: { c: [number, number, number]; axis: [number, number, number]; r: number };
+  keyColor?: [number, number, number];
+  /** Zavod diskining chiziqli rangi va yaltirashi */
+  rim?: { color: [number, number, number]; mr: [number, number] };
+}
+
+function optimizedBase(glb: Group, mats: CarMaterials): Base {
+  const meta = glb.userData as unknown as OptimizedMeta;
+  const source = glb.clone(true);
+  source.updateMatrixWorld(true);
+  const tails: MeshStandardMaterial[] = [mats.tail, mats.redglass];
+  const skins: MeshPhysicalMaterial[] = [];
+  const swapped = new Map<Material, Material>();
+  const swap = (m: Material): Material => {
+    const done = swapped.get(m);
+    if (done) return done;
+    const [kind, name] = m.name.split('::');
+    const std = m as MeshStandardMaterial;
+    let next: Material;
+    if (kind === 'skin' || (kind === 'paint' && std.map)) {
+      // Teksturali kuzov: nakleyka va zarba shu materialda ham ishlaydi
+      const skin = patch(new MeshPhysicalMaterial({ map: std.map, side: 2, envMapIntensity: 1.1 }), { paint: true });
+      if (meta.keyColor) (skin.userData.paint as PaintUniforms).uKey.value.set(...meta.keyColor, 0);
+      skins.push(skin);
+      next = skin;
+    } else if (kind === 'caliper') next = mats.caliper;
+    else if (name && std.map) {
+      const own = std.clone();
+      own.userData = {};
+      if (kind === 'tail' || kind === 'redglass') tails.push(own);
+      if (kind === 'tail') {
+        // Surati teksturada: tormoz bosilganda shu surat yonadi
+        own.emissive.set('#ff2a14');
+        own.emissiveMap = own.map;
+      }
+      if (kind === 'tire') own.roughness = Math.max(0.85, own.roughness);
+      next = kind === 'rim' || kind === 'tire' || kind === 'disc' ? own : patch(own, kind === 'tail' || kind === 'head' ? { light: kind } : {});
+    } else next = mats[(kind || 'plain') as MaterialKind] ?? mats.plain;
+    swapped.set(m, next);
+    return next;
+  };
+  for (const mesh of meshesOf(source)) {
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    mesh.receiveShadow = true;
+  }
+
+  const near = new Group();
+  const far = new Group();
+  const wheels: VisualWheel[] = [];
+  const stock = new Map<VisualWheel, Object3D[]>();
+  const rolling = new Set<Object3D>();
+  const take = (name: string) => source.getObjectByName(name);
+  for (const [key, w] of Object.entries(meta.wheels)) {
+    const wheel = wheelNode(key[0] === 'F', key[1] === 'L', new Vector3(...w.c), w.r, w.w);
+    wheel.pivot.updateMatrixWorld(true);
+    const parts: Object3D[] = [];
+    const lod = new LOD();
+    const close = new Group();
+    const spinNode = take(`wheel_${key}`);
+    const hub = take(`hub_${key}`);
+    const shift = new Group();
+    shift.position.set(-w.c[0], -w.c[1], -w.c[2]);
+    if (spinNode) {
+      shift.add(spinNode);
+      parts.push(spinNode);
+    }
+    close.add(shift);
+    lod.addLevel(close, 0);
+    const farNode = take(`far_wheel_${key}`);
+    if (farNode) {
+      const away = new Group();
+      const s2 = shift.clone(false);
+      s2.add(farNode);
+      away.add(s2);
+      lod.addLevel(away, FAR_AT);
+      const s3 = shift.clone(false);
+      s3.add(shadowProxy(farNode, 0.012));
+      wheel.spin.add(s3);
+    } else for (const mesh of meshesOf(close)) mesh.castShadow = true;
+    wheel.spin.add(lod);
+    if (hub) {
+      const s4 = shift.clone(false);
+      s4.add(hub);
+      wheel.pivot.add(s4);
+    }
+    wheel.pivot.traverse((o) => rolling.add(o));
+    stock.set(wheel, parts);
+    wheels.push(wheel);
+  }
+
+  const body = take('body');
+  if (body) near.add(body);
+  let doors: VisualDoor[] | null = null;
+  if (meta.doorNodes) {
+    doors = [];
+    for (const key of ['FL', 'FR', 'RL', 'RR']) {
+      const node = take(`door_${key}`);
+      if (!node) continue;
+      const box = new Box3().setFromObject(node);
+      const side = key[1] === 'L' ? -1 : 1;
+      const pivot = new Group();
+      // Oshiq-moshiq eshikning old chetida
+      pivot.position.set((side < 0 ? box.min.x : box.max.x) * 0.93, 0, box.min.z + 0.02);
+      const shift = new Group();
+      shift.position.copy(pivot.position).negate();
+      shift.add(node);
+      pivot.add(shift);
+      near.add(pivot);
+      doors.push({ pivot, side });
+    }
+  }
+  let steering: Base['steering'] = null;
+  const wheelNodeS = take('steering');
+  if (wheelNodeS && meta.steering) {
+    const pivot = new Group();
+    pivot.position.set(...meta.steering.c);
+    const shift = new Group();
+    shift.position.copy(pivot.position).negate();
+    shift.add(wheelNodeS);
+    pivot.add(shift);
+    near.add(pivot);
+    pivot.traverse((o) => rolling.add(o));
+    steering = { pivot, axis: new Vector3(...meta.steering.axis).normalize() };
+  }
+  const farBody = take('far_body');
+  if (farBody) far.add(farBody);
+  const rim = meta.rim
+    ? { color: new Color().setRGB(...meta.rim.color, LinearSRGBColorSpace), metalness: Math.max(0.5, meta.rim.mr[0]), roughness: Math.min(0.5, Math.max(0.12, meta.rim.mr[1])) }
+    : RIM;
+  return { near, far: farBody ? far : null, wheels, stock, doors, rolling, steering, rim, tails, skins, deformable: true };
+}
+
+// ------------------------------------------------------------------ 2) ishlovsiz GLB (public/models/<id>.glb ga tashlangan)
 
 /** Uzunligi spec'ga teng, -Z ga qaragan, g'ildiraklari yerda turadigan holatga keltiradi. */
 function fit(source: Group, spec: VehicleSpec) {
@@ -90,7 +313,7 @@ function fit(source: Group, spec: VehicleSpec) {
   };
   let size = bounds().getSize(new Vector3());
   if (size.x > size.z) turn.rotation.y = Math.PI / 2;
-  turn.rotation.y += spec.modelYaw;
+  turn.rotation.y += spec.modelYaw ?? 0;
 
   // Nomlarida old/orqa ko'rsatilgan bo'lsa yo'nalishni o'zi aniqlaydi.
   root.updateMatrixWorld(true);
@@ -102,11 +325,10 @@ function fit(source: Group, spec: VehicleSpec) {
     if (/front|_f[lr]\b|\bf[lr]_|fore/i.test(o.name)) frontZ += center.z;
     if (/rear|back|_r[lr]\b|\br[lr]_/i.test(o.name)) rearZ += center.z;
   });
-  if (spec.modelYaw === 0 && frontZ > rearZ) turn.rotation.y += Math.PI;
+  if (!spec.modelYaw && frontZ > rearZ) turn.rotation.y += Math.PI;
 
   size = bounds().getSize(new Vector3());
-  const scale = spec.length / Math.max(0.001, size.z);
-  turn.scale.setScalar(scale);
+  turn.scale.setScalar(spec.length / Math.max(0.001, size.z));
   const box = bounds();
   const center = box.getCenter(new Vector3());
   turn.position.set(-center.x, -box.min.y, -center.z);
@@ -140,144 +362,32 @@ function findWheels(root: Group, spec: VehicleSpec): VisualWheel[] {
   for (const f of found) {
     if (f.center.y > spec.wheelRadius * 2.4) continue; // zaxira g'ildirak yoki rul
     if (spec.kind === 'car' && Math.abs(f.center.x) < spec.width * 0.2) continue;
-    const front = f.center.z < 0;
-    const left = spec.kind === 'car' && f.center.x < 0;
-    const key = `${front}:${left}`;
+    const key = `${f.center.z < 0}:${spec.kind === 'car' && f.center.x < 0}`;
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
 
   return [...groups.entries()].map(([key, parts]) => {
     const box = new Box3();
     parts.forEach((p) => box.expandByObject(p.node));
-    const pivot = new Group();
-    box.getCenter(pivot.position);
-    root.add(pivot);
-    pivot.updateMatrixWorld(true);
-    parts.forEach((p) => pivot.attach(p.node));
+    box.getSize(size);
     const [front, left] = key.split(':').map((v) => v === 'true');
-    return { pivot, front, left, baseY: pivot.position.y, radius: box.getSize(size).y / 2 };
+    const wheel = wheelNode(front, left, box.getCenter(new Vector3()), size.y / 2, size.x);
+    root.add(wheel.pivot);
+    wheel.pivot.updateMatrixWorld(true);
+    parts.forEach((p) => wheel.spin.attach(p.node));
+    return wheel;
   });
 }
 
-/** npm run optimize natijasi: tayyor o'lcham, wheel_* tugunlari, "tur::" materiallar. */
-function prepared(glb: Group, paint: MeshPhysicalMaterial, brakes: MeshStandardMaterial[], caliper: MeshStandardMaterial, tune: Tuning) {
-  const root = new Group();
-  root.add(glb.clone(true));
-  root.updateMatrixWorld(true);
-  const wheels: VisualWheel[] = [];
-  for (const key of ['FL', 'FR', 'RL', 'RR']) {
-    const node = root.getObjectByName(`wheel_${key}`);
-    if (!node) continue;
-    const box = new Box3().setFromObject(node);
-    const pivot = new Group();
-    box.getCenter(pivot.position);
-    root.add(pivot);
-    pivot.updateMatrixWorld(true);
-    pivot.attach(node);
-    const size = box.getSize(new Vector3());
-    wheels.push({ pivot, front: key[0] === 'F', left: key[1] === 'L', baseY: pivot.position.y, radius: size.y / 2, width: size.x });
-  }
-  const swapped = new Map<Material, Material>();
-  const swap = (m: Material): Material => {
-    const kind = m.name.split('::')[0];
-    if (kind === 'paint') return paint;
-    if (kind === 'caliper' || /calip|brembo/i.test(m.name)) return caliper;
-    const done = swapped.get(m);
-    if (done) return done;
-    let next: Material = m;
-    if (kind === 'glass') {
-      next = new MeshPhysicalMaterial({ color: '#10181d', roughness: 0.03, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.66, envMapIntensity: 1.6, depthWrite: false, side: DoubleSide });
-      patch(next, { glass: true });
-    } else if (kind === 'tail' || kind === 'head') {
-      const light = (m as MeshStandardMaterial).clone();
-      if (kind === 'tail') {
-        light.color.set('#7d0f0a');
-        light.emissive.set('#ff1d0f');
-        brakes.push(light);
-      } else {
-        light.emissive.set('#e6eeff');
-        light.emissiveIntensity = 0.6;
-      }
-      patch(light, { light: kind === 'tail' ? 'tail' : 'head' });
-      next = light;
-    } else {
-      const std = m as MeshStandardMaterial;
-      if (/pneu|tyre|tire|rubber/i.test(m.name) && !/jante|rim/i.test(m.name)) std.roughness = Math.max(std.roughness, 0.85);
-      if (/chrome|alumin|(^|_)rim/i.test(m.name) && !std.map) {
-        std.metalness = 0.95;
-        std.roughness = Math.min(std.roughness, 0.25);
-      }
-    }
-    swapped.set(m, next);
-    return next;
-  };
+function rawBase(glb: Group, spec: VehicleSpec, mats: CarMaterials): Base {
+  const near = fit(glb, spec);
+  const wheels = findWheels(near, spec);
   const rolling = new Set<Object3D>();
   wheels.forEach((w) => w.pivot.traverse((o) => rolling.add(o)));
-  const bodyUse = new Set<Material>();
-  for (const mesh of meshesOf(root)) {
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-    if (!rolling.has(mesh)) for (const m of materialsOf(mesh)) bodyUse.add(m);
-  }
-  // G'ildirak bilan kuzov bitta materialni ulashsa, g'ildirak nusxa oladi (ezilish shaderi unga tegmasin).
-  for (const mesh of meshesOf(root)) {
-    if (!rolling.has(mesh)) continue;
-    const own = (m: Material) => (bodyUse.has(m) ? m.clone() : m);
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
-  }
-  // Kuzov materiallari har bir model uchun alohida nusxa: ikkita bir xil mashina ezilishni ulashmasin.
-  const own2 = new Map<Material, Material>();
-  const mine = (m: Material) => {
-    if (m === paint || m.userData.patched || (m instanceof MeshPhysicalMaterial && m.transparent) || !bodyUse.has(m)) return m;
-    let c = own2.get(m);
-    if (!c) {
-      c = m.clone();
-      c.userData.patched = false;
-      own2.set(m, c);
-    }
-    return c;
-  };
-  for (const mesh of meshesOf(root)) {
-    if (rolling.has(mesh)) continue;
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(mine) : mine(mesh.material);
-  }
-  bodyUse.clear();
-  for (const mesh of meshesOf(root)) if (!rolling.has(mesh)) for (const m of materialsOf(mesh)) bodyUse.add(m);
-  for (const m of bodyUse) if (!(m instanceof MeshPhysicalMaterial && m.transparent)) patch(m);
-  for (const mesh of meshesOf(root)) {
-    // Soya faqat tashqi siluetdan: salon va dvigatel soya xaritasida chizilmaydi.
-    mesh.castShadow = rolling.has(mesh) || mesh.material === paint;
-    mesh.receiveShadow = true;
-  }
-  customRims(wheels, tune);
-  return { root, wheels, rolling };
-}
-
-/** Tanlangan disk bo'lsa GLB g'ildiragi yashirilib, o'rniga kod bilan yasalgan g'ildirak qo'yiladi. */
-function customRims(wheels: VisualWheel[], tune: Tuning) {
-  if (tune.rims === 'stock' && tune.rimSize === 0 && !tune.rimColor && tune.tireWidth === 0) return;
-  for (const w of wheels) {
-    w.pivot.children.forEach((c) => (c.visible = false));
-    const style: RimStyle = tune.rims === 'stock' ? 'y' : tune.rims;
-    const wheel = makeWheel(w.radius, (w.width ?? 0.25) + tune.tireWidth / 1000, style, {
-      rimR: tune.rimSize > 0 ? Math.min(w.radius * 0.9, tune.rimSize * 0.0127) : undefined,
-      color: tune.rimColor || undefined,
-      disc: DISC[tune.disc].k,
-    });
-    wheel.traverse((o) => ((o as Mesh).isMesh && ((o as Mesh).castShadow = true)));
-    w.pivot.add(wheel);
-  }
-}
-
-function applyPaint(root: Group, paint: MeshPhysicalMaterial, wheels: VisualWheel[]) {
-  const inWheel = new Set<Object3D>();
-  wheels.forEach((w) => w.pivot.traverse((o) => inWheel.add(o)));
-  const meshes = meshesOf(root).filter((m) => !inWheel.has(m));
+  const meshes = meshesOf(near).filter((m) => !rolling.has(m));
   const usable = (m: Material) => !NOT_PAINT.test(m.name) && !(m.transparent && m.opacity < 0.9);
-
   const chosen = new Set<Material>();
-  for (const mesh of meshes) {
-    for (const m of materialsOf(mesh)) if (usable(m) && PAINT.test(m.name)) chosen.add(m);
-  }
+  for (const mesh of meshes) for (const m of materialsOf(mesh)) if (usable(m) && PAINT.test(m.name)) chosen.add(m);
   // Nom bo'yicha topilmasa: eng ko'p uchburchakli noshaffof material kuzov deb olinadi.
   if (!chosen.size) {
     const weight = new Map<Material, number>();
@@ -289,13 +399,33 @@ function applyPaint(root: Group, paint: MeshPhysicalMaterial, wheels: VisualWhee
     const best = [...weight].sort((a, b) => b[1] - a[1])[0];
     if (best) chosen.add(best[0]);
   }
-
-  for (const mesh of meshesOf(root)) {
+  const swap = (m: Material) => (chosen.has(m) && !(m as MeshStandardMaterial).map ? mats.paint : m);
+  for (const mesh of meshesOf(near)) {
     mesh.castShadow = mesh.receiveShadow = true;
-    if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((m) => (chosen.has(m) ? paint : m));
-    else if (chosen.has(mesh.material)) mesh.material = paint;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
   }
+  return { near, far: null, wheels, stock: new Map(wheels.map((w) => [w, [...w.spin.children]])), doors: null, rolling, steering: null, rim: RIM, tails: [mats.tail, mats.redglass], skins: [], deformable: false };
 }
+
+// ------------------------------------------------------------------ 3) kod bilan yasalgan model
+
+function builtBase(spec: VehicleSpec, tune: Tuning, mats: CarMaterials): Base {
+  const { root, wheels: made } = buildPlaceholder(spec, mats.paint, mats.tail, {
+    rims: tune.rims, rimSize: tune.rimSize, rimColor: tune.rimColor, disc: DISC[tune.disc].k, tireWidth: tune.tireWidth, caliper: mats.caliper,
+  });
+  const rolling = new Set<Object3D>();
+  const wheels = made.map((w) => {
+    const wheel = wheelNode(w.front, w.left, w.pivot.position, w.radius, spec.wheelWidth);
+    root.add(wheel.pivot);
+    w.pivot.position.set(0, 0, 0);
+    wheel.spin.add(w.pivot);
+    wheel.pivot.traverse((o) => rolling.add(o));
+    return wheel;
+  });
+  return { near: root, far: null, wheels, stock: new Map(wheels.map((w) => [w, [...w.spin.children]])), doors: null, rolling, steering: null, rim: RIM, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
+}
+
+// ------------------------------------------------------------------ eshiklar va zarba uchun tayyorlash
 
 /**
  * Eshiklarni geometrik ajratadi: eshik hududiga tushgan uchburchaklar alohida meshga ko'chadi
@@ -374,6 +504,8 @@ function splitDoors(root: Group, spec: VehicleSpec, skip: Set<Object3D>): Visual
       return g;
     };
     mesh.geometry = build(keep);
+    const single = !Array.isArray(mesh.material);
+    if (single) mesh.geometry.clearGroups();
     for (const [id, lists] of take) {
       let pivot = doors.get(id);
       if (!pivot) {
@@ -385,7 +517,9 @@ function splitDoors(root: Group, spec: VehicleSpec, skip: Set<Object3D>): Visual
         pivot.updateMatrixWorld(true);
         doors.set(id, pivot);
       }
-      const part = new Mesh(build(lists), mesh.material);
+      const geometry = build(lists);
+      if (single) geometry.clearGroups();
+      const part = new Mesh(geometry, mesh.material);
       part.castShadow = mesh.castShadow;
       part.receiveShadow = mesh.receiveShadow;
       part.position.copy(mesh.position);
@@ -399,8 +533,11 @@ function splitDoors(root: Group, spec: VehicleSpec, skip: Set<Object3D>): Visual
   return [...doors.values()].map((pivot) => ({ pivot, side: pivot.userData.side as number }));
 }
 
-/** Katta tekis panellar ezilganda silliq chiqishi uchun to'rni (10 sm gacha) zichlashtiradi. */
-function refineBody(root: Group, skip: Set<Object3D>, paint: Material) {
+/**
+ * Ezilish shaderi uchlarning kuzov koordinatasida (metrda) turishini talab qiladi: siqilgan (Int16) va siljitilgan
+ * qismlar shu koordinataga o'tkaziladi. Katta tekis panellar silliq ezilishi uchun to'ri zichlashtiriladi.
+ */
+function refineBody(root: Group, skip: Set<Object3D>, dense: (m: Material) => boolean) {
   root.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(root.matrixWorld).invert();
   const rel = new Matrix4();
@@ -415,7 +552,6 @@ function refineBody(root: Group, skip: Set<Object3D>, paint: Material) {
     const moved = !rel.elements.every((v, i) => Math.abs(v - IDENTITY.elements[i]) < 1e-5);
     const pa = mesh.geometry.attributes.position as BufferAttribute & { isInterleavedBufferAttribute?: boolean };
     const exact = !pa.isInterleavedBufferAttribute && pa.array instanceof Float32Array;
-    // Ezilish shaderi uchlarning kuzov koordinatasida (metrda) turishini talab qiladi.
     if (moved || !exact) {
       mesh.geometry = bakedCached(mesh.geometry, rel);
       mesh.position.set(0, 0, 0);
@@ -425,9 +561,11 @@ function refineBody(root: Group, skip: Set<Object3D>, paint: Material) {
       mesh.updateMatrixWorld(true);
     }
     // Faqat tashqi kuzov (bo'yoq) va oynalar zichlashtiriladi: salon va tagi emas.
-    if (materialsOf(mesh).some((m) => m === paint || (m instanceof MeshPhysicalMaterial && m.transparent))) mesh.geometry = tessellated(mesh.geometry, 0.12);
+    if (materialsOf(mesh).some(dense)) mesh.geometry = tessellated(mesh.geometry, 0.13);
   }
 }
+
+// ------------------------------------------------------------------ yig'ish
 
 /** GLB bilan qurish biror sabab bilan yiqilsa, sahifa qorayib qolmasligi uchun kod bilan yasalgan modelga qaytadi. */
 export function buildVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visual {
@@ -441,79 +579,145 @@ export function buildVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning):
 }
 
 function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visual {
-  const paint = patch(new MeshPhysicalMaterial({ side: DoubleSide, envMapIntensity: 1.25 }));
-  const brake = patch(new MeshStandardMaterial({ color: '#5d0a08', roughness: 0.2, emissive: new Color('#ff1d0f'), emissiveIntensity: 0.35, side: DoubleSide }), { light: 'tail' });
-  const caliper = patch(new MeshStandardMaterial({ color: tune.caliper, roughness: 0.35, metalness: 0.5 }));
-  const brakes = [brake];
-  let root: Group;
-  let wheels: VisualWheel[];
-  let skip = new Set<Object3D>();
-  let deformable = true;
-  if (glb?.userData.driftOptimized) {
-    const p = prepared(glb, paint, brakes, caliper, tune);
-    ({ root, wheels } = p);
-    skip = p.rolling;
-  } else if (glb) {
-    root = fit(glb, spec);
-    wheels = findWheels(root, spec);
-    applyPaint(root, paint, wheels);
-    wheels.forEach((w) => w.pivot.traverse((o) => skip.add(o)));
-    deformable = false;
-  } else {
-    ({ root, wheels } = buildPlaceholder(spec, paint, brake, {
-      rims: tune.rims,
-      rimSize: tune.rimSize,
-      rimColor: tune.rimColor,
-      disc: DISC[tune.disc].k,
-      tireWidth: tune.tireWidth,
-      caliper,
-    }));
-    wheels.forEach((w) => w.pivot.traverse((o) => skip.add(o)));
+  const mats = createMaterials();
+  const optimized = ((glb?.userData.driftOptimized as number | undefined) ?? 0) >= 2;
+  const base = glb && optimized ? optimizedBase(glb, mats) : glb ? rawBase(glb, spec, mats) : builtBase(spec, tune, mats);
+  const { near, far, wheels, rolling } = base;
+
+  const root = new Group();
+  const lod = new LOD();
+  root.add(lod);
+  near.traverse((o) => (o.matrixAutoUpdate = true));
+  const dense = (m: Material) => m === mats.paint || base.skins.includes(m as MeshPhysicalMaterial) || m === mats.glass;
+  if (base.deformable) {
+    if (base.doors) {
+      // Alohida eshik tugunlari: geometriya kuzov koordinatasida qoladi, faqat zichlashtiriladi
+      const doorMeshes = new Set<Object3D>(rolling);
+      base.doors.forEach((d) => d.pivot.traverse((o) => doorMeshes.add(o)));
+      refineBody(near, doorMeshes, dense);
+      for (const d of base.doors) {
+        const shift = d.pivot.children[0] as Group;
+        const at = d.pivot.position.clone();
+        d.pivot.position.set(0, 0, 0);
+        shift.position.set(0, 0, 0);
+        near.remove(d.pivot);
+        refineBody(shift, new Set(), dense);
+        d.pivot.position.copy(at);
+        shift.position.copy(at).negate();
+        near.add(d.pivot);
+      }
+    } else refineBody(near, rolling, dense);
   }
+  const doors = base.doors ?? splitDoors(near, spec, rolling);
+  lod.addLevel(near, 0);
+  if (far) {
+    refineBody(far, new Set(), () => false);
+    lod.addLevel(far, FAR_AT);
+  }
+  // Soya faqat tashqi sirtdan (bo'yoq va oyna): salon va mayda detallar soya xaritasida chizilmaydi
+  const solid = (m: Material) => m === mats.paint || m === mats.glass || base.skins.includes(m as MeshPhysicalMaterial);
+  for (const mesh of meshesOf(near)) if (!rolling.has(mesh)) mesh.castShadow = materialsOf(mesh).some(solid);
+  for (const w of wheels) root.add(w.pivot);
 
-  if (deformable) refineBody(root, skip, paint);
-  const doors = splitDoors(root, spec, skip);
+  if (spec.kind === 'bike' && glb) {
+    const rider = new Group();
+    buildRider(rider, mats.paint);
+    near.add(rider);
+    for (const mesh of meshesOf(rider)) mesh.castShadow = true;
+  }
   const cockpit = buildCockpit(spec, !glb);
-  if (cockpit) root.add(cockpit.group);
+  if (cockpit) near.add(cockpit.group);
 
-  const setBrake = (on: boolean) => {
-    for (const m of brakes) m.emissiveIntensity = on ? 3.2 : 0.35;
+  const u = createDamageUniforms();
+  bindDamage(root, u);
+  const axle = (front: boolean) => {
+    const list = wheels.filter((w) => w.front === front);
+    return list.length ? list.reduce((s, w) => s + w.pivot.position.z, 0) / list.length : ((front ? -1 : 1) * spec.wheelbase) / 2;
   };
-  setBrake(false);
+  setCrushLimits(u, { front: -spec.length / 2, rear: spec.length / 2, width: spec.width, height: spec.height, axleF: axle(true), axleR: axle(false), radius: spec.wheelRadius });
 
   const swing = spec.style === 'super' ? 1.0 : spec.style === 'coupe' ? 0.95 : 1.08;
   const door = { target: 0, t: 0 };
-  const apply = () => {
+  const openDoors = () => {
     const e = door.t * door.t * (3 - 2 * door.t);
     for (const d of doors) d.pivot.rotation.y = d.side * swing * e;
   };
 
-  const u = createDamageUniforms();
-  bindDamage(root, u);
+  let last: Tuning | null = null;
+  const changed = (tuneNow: Tuning, ...keys: (keyof Tuning)[]) => !last || keys.some((k) => last![k] !== tuneNow[k]);
 
-  return {
+  const visual: Visual = {
     root,
     wheels,
     doors,
     cockpit,
-    deformable,
+    deformable: base.deformable,
     u,
-    setBrake,
-    setCaliper: (color) => caliper.color.set(color),
+    mats,
+    apply(t) {
+      if (changed(t, 'color', 'paint')) {
+        applyPaint(mats.paint, t.color, t.paint);
+        for (const skin of base.skins) {
+          const factory = t.color === spec.color;
+          applyPaint(skin, '#ffffff', t.paint);
+          const p = skin.userData.paint as PaintUniforms;
+          p.uKey.value.w = factory ? 0 : 1;
+          p.uKeyTo.value.set(t.color);
+        }
+      }
+      if (!last) applyTint(mats.glass, 0);
+      if (changed(t, 'caliper')) mats.caliper.color.set(t.caliper);
+      if (changed(t, 'rims', 'rimSize', 'rimColor', 'disc', 'tireWidth')) fitWheels(t);
+      last = t;
+    },
+    setBrake(on) {
+      for (const m of base.tails) m.emissiveIntensity = on ? (m === mats.redglass ? 1.6 : 3.2) : m === mats.redglass ? 0.12 : 0.35;
+    },
     setDoors: (open) => (door.target = open ? 1 : 0),
+    setSteer(steer) {
+      if (base.steering) base.steering.pivot.quaternion.setFromAxisAngle(base.steering.axis, -steer * 2.2);
+    },
     tick(dt) {
       if (door.t === door.target) return;
       const step = dt * 1.9;
       door.t += Math.max(-step, Math.min(step, door.target - door.t));
-      apply();
-    },
-    setPaint(color, finish) {
-      const gloss = finish === 'metallic';
-      paint.color.set(color);
-      paint.metalness = gloss ? 0.65 : 0.15;
-      paint.roughness = gloss ? 0.26 : 0.68;
-      paint.clearcoat = gloss ? 1 : 0.05;
-      paint.clearcoatRoughness = gloss ? 0.03 : 0.6;
+      openDoors();
     },
   };
+
+  const custom = new Map<VisualWheel, Object3D>();
+  /** Tanlangan disk/shina: zavod g'ildiragi yashirilib, o'rniga kod bilan yasalgani qo'yiladi. */
+  function fitWheels(t: Tuning) {
+    const plain = t.rims === 'stock' && t.rimSize === 0 && t.tireWidth === 0;
+    if (t.rimColor) mats.rim.color.set(t.rimColor);
+    else mats.rim.color.copy(base.rim.color);
+    mats.rim.metalness = t.rimColor ? 0.9 : base.rim.metalness;
+    mats.rim.roughness = t.rimColor ? 0.24 : base.rim.roughness;
+    for (const w of wheels) {
+      const old = custom.get(w);
+      if (old) {
+        old.removeFromParent();
+        old.traverse((o) => (o as Mesh).isMesh && (o as Mesh).geometry.dispose());
+        custom.delete(w);
+      }
+      // Modelda alohida g'ildirak bo'lmasa (skaner) doim kod bilan yasalgani qo'yiladi
+      const own = base.stock.get(w) ?? [];
+      const factory = plain && own.length > 0;
+      for (const o of own) o.visible = factory;
+      if (factory) continue;
+      const style: RimStyle = t.rims === 'stock' ? 'y' : t.rims;
+      const wheel = makeWheel(w.radius, w.width + t.tireWidth / 1000, style, {
+        rimR: t.rimSize > 0 ? Math.min(w.radius * 0.9, t.rimSize * 0.0127) : undefined,
+        color: t.rimColor || undefined,
+        disc: DISC[t.disc].k,
+      });
+      wheel.traverse((o) => (o as Mesh).isMesh && ((o as Mesh).castShadow = !far));
+      w.spin.add(wheel);
+      custom.set(w, wheel);
+    }
+  }
+
+  visual.setBrake(false);
+  visual.apply(tune);
+  return visual;
 }

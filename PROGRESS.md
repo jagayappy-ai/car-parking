@@ -14,30 +14,34 @@ Tartib: 0, 1, 2, 6, 4, 5, 3 (avval M3 GTR), 7, 8, 9, 10.
 - Blender kompyuterda yo'q, demak 27 ta mashina kodda yasaladi
 
 ### 3D fayllar
-| Fayl | Muallif, litsenziya | Holati |
+Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.glb. Jadval: scripts/models.config.mjs, tayyorlash: npm run optimize.
+
+| Asl fayl | Muallif, litsenziya | O'yindagi id |
 |---|---|---|
-| bmw_m5_e60.glb | stangaub, CC-BY-4.0 | ulangan (m5) |
-| bmw_m5_f10.glb | OUTPISTON, CC-BY-NC-SA-4.0 | ulangan (m5f10) |
-| ferrari.glb | faylda muallif yozilmagan | ulangan (ferrari) |
-| bmw_s1000rr_2019.glb | VTX, CC-BY-NC-SA-4.0 | ULANMAGAN |
-| chevrolet_cobalt_ltz_2014.glb | Q.SARDOR, CC-BY-4.0 | ULANMAGAN |
-| daewoo_nexia_2.glb | Q.SARDOR, CC-BY-4.0 | ULANMAGAN |
-| huracan_forged-eagletm.glb | SDC PERFORMANCE, CC-BY-NC-4.0 | ULANMAGAN |
-| nissan_skyline_gt500__www.vecarz.com.glb | vecarz, CC-BY-4.0 | ULANMAGAN (yangi mashina) |
-| toyota_chaser_kunnyz.glb | dmas, CC-BY-4.0 | ULANMAGAN |
-| toyota_mark_2_jzx100.glb | Quore, CC-BY-NC-4.0 | ULANMAGAN |
+| bmw_m5_e60.glb (130 MB, git'ga sig'maydi) | stangaub, CC-BY-4.0 | m5 |
+| bmw_m5_f10.glb | OUTPISTON, CC-BY-NC-SA-4.0 | m5f10 |
+| ferrari.glb | faylda muallif yozilmagan | ferrari |
+| bmw_s1000rr_2019.glb | VTX, CC-BY-NC-SA-4.0 | s1000rr |
+| chevrolet_cobalt_ltz_2014.glb | Q.SARDOR, CC-BY-4.0 | cobalt |
+| daewoo_nexia_2.glb | Q.SARDOR, CC-BY-4.0 | nexia |
+| huracan_forged-eagletm.glb | SDC PERFORMANCE, CC-BY-NC-4.0 | lambo |
+| nissan_skyline_gt500__www.vecarz.com.glb | vecarz, CC-BY-4.0 | skyline (yangi mashina) |
+| toyota_chaser_kunnyz.glb | dmas, CC-BY-4.0 | chaser |
+| toyota_mark_2_jzx100.glb | Quore, CC-BY-NC-4.0 | mark2 |
 
 ## 1. BMW M5 E60 oldi
-- [ ] Sababi topildi
-- [ ] Ildizidan tuzatildi
-- [ ] Old, yon, orqadan skrinshot
-- [ ] Boshqa mashinalar ham tekshirildi
+- [x] Sababi topildi: ikkita. (a) eski siqish skripti modeldagi mayda qismlarni uchburchak soniga qarab o'chirib yuborgan: fara ichi, panjara qovurg'alari, emblema yo'q edi; (b) pachoqlanish kodi ketma-ket zarbalarni qo'shib boraverib, nosni g'ildirak orqasigacha surib yuborgan
+- [x] Ildizidan tuzatildi: siqish endi 60+ tomondan ko'rinishga va millimetrdagi xatolikka qaraydi (scripts/visibility.mjs, optimize.mjs), zarba siljishi har mashinaning old/orqa osilmasiga qarab chegaralangan (src/model/patch.ts, uLimit)
+- [x] Old, yon, orqadan skrinshot bilan tekshirildi, kuchli old zarbadan keyin ham bamper, kapot, faralar, panjara, qanotlar joyida
+- [x] Boshqa mashinalar: F10 va Ferrari ham shu yangi usulda qayta tayyorlandi, zarba chegarasi hammasiga umumiy
 
 ## 2. Foydalanuvchi modellari
-- [ ] S1000RR  - [ ] Cobalt  - [ ] Nexia  - [ ] Huracan  - [ ] Skyline GT500  - [ ] Chaser  - [ ] Mark II
-- [ ] Real o'lcham, yo'nalish, g'ildirak yerda, aylanadi va buriladi
-- [ ] Bo'yoq, oyna, fara, disk ajratilgan; rang faqat kuzovga
-- [ ] Siqilgan (Meshopt, WebP), asli saqlangan
+- [x] S1000RR  - [x] Cobalt  - [x] Nexia  - [x] Huracan  - [x] Skyline GT500  - [x] Chaser  - [x] Mark II
+- [x] Real o'lcham, yo'nalish, g'ildirak yerda; fizika g'ildirak joyini modeldan oladi (fitSpec)
+- [~] G'ildirak aylanishi va burilishini o'yinda alohida skrinshot bilan ko'rish
+- [x] Bo'yoq, oyna, fara, disk ajratilgan; rang faqat kuzovga. Skyline, Chaser, Mark II va S1000RR kuzovi suratli (tekstura): ularda zavod rangi almashtiriladi, yozuvlar qoladi
+- [x] Siqilgan (Meshopt, WebP): 205 MB asl fayl o'rniga jami 16 MB, asli saqlangan
+- Mark II skaner (fotogrammetriya): yer va toshlar kesildi, g'ildiraklari o'rniga aylanadigan g'ildirak qo'yildi. Salon va ochiladigan eshik yo'q
 
 ## 6. Ballon yemirilishi olib tashlash
 - [ ] Fizika  - [ ] Ko'rsatkich  - [ ] "Yangi ballonlar"  - [ ] Kod
@@ -98,4 +102,6 @@ Tartib: 0, 1, 2, 6, 4, 5, 3 (avval M3 GTR), 7, 8, 9, 10.
 - [ ] Push (force emas)  - [ ] Deploy  - [ ] Ochilgan sayt tekshirildi  - [ ] Yakuniy hisobot va ovoz jadvali
 
 ## Qarorlar va eslatmalar
-- Sinov skriptlari: C:/Users/User/AppData/Local/Temp/claude/s/377746158063/scratchpad (two.mjs, shot.mjs, stress2.mjs, game-all.mjs, cycle.mjs, dmg.mjs)
+- 2026-12-26: API uzilgandan keyin foydalanuvchi so'radi: ishni kichik bo'laklarga bo'lib, har bo'lakdan keyin commit qilish
+- Mening serverlarim: 4390 (vite preview), 4391 (vite dev, /studio.html — modellarni tekshirish sahifasi), 4392 (asl modellar). 4173 portda boshqa loyiha (cassa) ishlaydi, unga tegilmaydi
+- Sinov skriptlari: C:/Users/User/AppData/Local/Temp/claude/s/377746158063/scratchpad (two.mjs, shot.mjs, stress2.mjs, game-all.mjs, cycle.mjs, dmg.mjs; yangilari: studio.mjs <tag> <mashina> <burchaklar>, play.mjs <tag> <mashinalar> — telefon ulab haydaydi, ortho.mjs — metrli to'r bilan)

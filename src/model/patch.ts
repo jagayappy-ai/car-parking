@@ -1,8 +1,8 @@
 /**
- * Materiallarga qo'shiladigan shader: urilishdan ezilish (vertex siljishi), oyna yoriqlari,
- * singan chiroqlar va yomg'ir tomchilari. Hamma qiymatlar bitta umumiy uniform to'plamida.
+ * Materiallarga qo'shiladigan shader: urilishdan ezilish (vertex siljishi), oyna yoriqlari, singan chiroqlar,
+ * yomg'ir tomchilari, nakleyka qatlami va bo'yoq effektlari (xameleon, karbon).
  */
-import { Material, Vector4, type Mesh, type Object3D } from 'three';
+import { Color, DataTexture, Material, Vector4, type Mesh, type Object3D, type Texture } from 'three';
 import { wetUniform } from '../world/weather';
 
 export const MAX_DENTS = 8;
@@ -30,11 +30,23 @@ export const createDamageUniforms = () => ({
   uDentD: { value: Array.from({ length: MAX_DENTS }, () => new Vector4()) },
   uCrack: { value: new Vector4() },
   uBroken: { value: new Vector4() },
+  /** Ezilish chegarasi (metr): old, orqa, yon, yuqoriga — nos g'ildirak orqasiga o'tib "yo'qolib" qolmaydi */
+  uLimit: { value: new Vector4(0.2, 0.2, 0.16, 0.09) },
+  /** old o'q z, orqa o'q z, g'ildirak radiusi, kuzov balandligi */
+  uAxle: { value: new Vector4(-1.4, 1.4, 0.34, 1.4) },
   uRain: wetUniform,
   uTime: { value: 0 },
 });
 export type DamageUniforms = ReturnType<typeof createDamageUniforms>;
 export const shared = createDamageUniforms();
+
+/** Kuzov o'lchamiga qarab ezilish chegaralari. */
+export function setCrushLimits(u: DamageUniforms, c: { front: number; rear: number; width: number; height: number; axleF: number; axleR: number; radius: number }) {
+  // Old/orqa osilma (g'ildirak chetidan bampergacha) ning ko'pi bilan yarmi eziladi
+  const room = (overhang: number) => Math.min(0.24, Math.max(0.06, (overhang - c.radius) * 0.5));
+  u.uLimit.value.set(room(c.axleF - c.front), room(c.rear - c.axleR), Math.min(0.17, c.width * 0.09), 0.09);
+  u.uAxle.value.set(c.axleF, c.axleR, c.radius, c.height);
+}
 
 const bound = new WeakMap<Material, DamageUniforms>();
 /** Modelning barcha materiallari ezilish ma'lumotini faqat shu modelning o'zidan oladi (ikki mashina bir-biriga ta'sir qilmasin). */
@@ -53,7 +65,7 @@ export function syncDamage(state?: DamageState, u: DamageUniforms = shared) {
     const d = s.dents[i];
     // Eski (kattaroq) saqlangan chuqurchalar ham yangi chegaralarga sig'adi.
     const len = d ? Math.hypot(d.d[0], d.d[1], d.d[2]) : 0;
-    const k = len > 0.42 ? 0.42 / len : 1;
+    const k = len > 0.24 ? 0.24 / len : 1;
     u.uDentP.value[i].set(d ? d.p[0] : 0, d ? d.p[1] : 0, d ? d.p[2] : 0, d ? Math.min(d.r, 0.95) : 0);
     u.uDentD.value[i].set(d ? d.d[0] * k : 0, d ? d.d[1] * k : 0, d ? d.d[2] * k : 0, i * 1.7);
   }
@@ -70,7 +82,7 @@ export function addDent(state: DamageState, dent: Dent, crack: number, breakLigh
     const o = state.dents[near];
     const sum: [number, number, number] = [o.d[0] + dent.d[0], o.d[1] + dent.d[1], o.d[2] + dent.d[2]];
     const len = Math.hypot(sum[0], sum[1], sum[2]);
-    const k = len > 0.42 ? 0.42 / len : 1;
+    const k = len > 0.24 ? 0.24 / len : 1;
     const merged: Dent = {
       p: [(o.p[0] + dent.p[0]) / 2, (o.p[1] + dent.p[1]) / 2, (o.p[2] + dent.p[2]) / 2],
       r: Math.min(1, Math.max(o.r, dent.r) * 1.04),
@@ -136,18 +148,25 @@ float vnoise(vec3 p) {
 }`;
 
 /**
- * Ezilish maydoni (vertex shader). Har zarba: zarba yo'nalishi bo'ylab silliq chuqurlik va sirt normali bo'ylab
- * zarbaga ko'ndalang burmalar. Yangi normal maydonning gradientidan hisoblanadi — shuning uchun soya silliq,
- * "uchburchak parchalari" ko'rinmaydi.
+ * Ezilish maydoni (vertex shader). Har zarba: yo'nalishi bo'ylab silliq chuqurlik va unga ko'ndalang burmalar.
+ * Ustma-ust tushgan zarbalar qo'shilib ketmaydi (o'rtachalanadi), umumiy siljish uLimit bilan chegaralangan:
+ * old qism har qanday zarbadan keyin ham joyida qoladi. Normal maydon gradientidan hisoblanadi.
  */
 const DENT_VERTEX = /* glsl */ `
 uniform vec4 uDentP[8];
 uniform vec4 uDentD[8];
+uniform vec4 uLimit;
+uniform vec4 uAxle;
 varying vec3 vObj;
+varying vec3 vObjN;
 varying float vDent;
 vec3 dentWarp(vec3 p, vec3 n, out vec3 moved, out float amount) {
   vec3 total = vec3(0.0);
   vec3 grad = vec3(0.0);
+  vec3 dsum = vec3(0.0);
+  float sum = 0.0;
+  vec3 folds = vec3(0.0);
+  vec3 gfold = vec3(0.0);
   amount = 0.0;
   for (int i = 0; i < 8; i++) {
     float r = uDentP[i].w;
@@ -158,58 +177,127 @@ vec3 dentWarp(vec3 p, vec3 n, out vec3 moved, out float amount) {
       vec3 h = d / max(len, 0.0001);
       vec3 s = normalize(cross(h, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
       float dist = max(length(q), 0.0001);
-      vec3 qn = q / dist;
       // Ezilgan joy: tubi yassi, devori tik (super-gauss)
       float f = exp(-pow(dist / r, 3.0));
       vec3 df = f * (-3.0 * dist / (r * r * r)) * q;
       total += d * f;
       grad += df * dot(d, n);
-      // Ezilgan joy atrofida metall siqilib ko'tariladi
-      float wr = 0.3 * r;
-      float e = (dist - 1.1 * r) / wr;
-      float rim = exp(-e * e);
-      float rimAmp = 0.14 * len;
-      total += n * (rimAmp * rim);
-      vec3 gr = rimAmp * rim * (-2.0 * e / wr) * qn;
-      grad += gr - n * dot(gr, n);
+      sum += f;
+      dsum += df;
       // Zarbaga ko'ndalang burmalar
-      float amp = 0.075 * len;
-      float f2 = f * f + rim * 0.25;
+      float amp = 0.07 * len;
+      float f2 = f * f;
       vec3 wk = vec3(5.1, 7.3, 6.2);
       float wob = 1.2 * sin(dot(q, wk) + uDentD[i].w);
       float ph = dot(q, h) * 34.0 + dot(q, s) * 13.0 + wob + uDentD[i].w;
       vec3 dph = h * 34.0 + s * 13.0 + wk * (1.2 * cos(dot(q, wk) + uDentD[i].w));
-      total += n * (amp * f2 * sin(ph));
-      vec3 gh = amp * ((2.0 * f * df + 0.25 * gr / max(rimAmp, 0.0001)) * sin(ph) + f2 * cos(ph) * dph);
-      grad += gh - n * dot(gh, n);
-      amount += max(f, rim * 0.5) * len * 3.2;
+      folds += n * (amp * f2 * sin(ph));
+      vec3 gh = amp * (2.0 * f * df * sin(ph) + f2 * cos(ph) * dph);
+      gfold += gh - n * dot(gh, n);
+      amount = max(amount, f * len * 4.0);
     }
   }
-  float l = length(total);
-  float k = l > 0.0001 ? 0.42 * tanh(l / 0.42) / l : 1.0;
-  moved = total * k;
-  return normalize(n - grad * k);
+  if (sum <= 0.0001) { moved = vec3(0.0); return n; }
+  // Bir nechta zarba: yig'indi emas, vaznli o'rtacha
+  float s4 = sum * sum * sum * sum;
+  float k = pow(1.0 + s4, -0.25);
+  float dk = -(s4 / sum) * pow(1.0 + s4, -1.25);
+  grad = grad * k + dsum * (dk * dot(total, n));
+  total *= k;
+  // Kapot ustki qismigina ko'tariladi, bamper joyida qoladi
+  total.y = total.y > 0.0 ? total.y * smoothstep(uAxle.w * 0.36, uAxle.w * 0.6, p.y) : total.y;
+  float zl = p.z < 0.0 ? uLimit.x : uLimit.y;
+  vec3 lim = vec3(uLimit.z, uLimit.w, zl);
+  total = lim * tanh(total / lim);
+  // G'ildirak arkasi atrofida kuzov kamroq siljiydi: arka g'ildirakka kirib ketmaydi
+  float ra = min(length(p.zy - vec2(uAxle.x, uAxle.z)), length(p.zy - vec2(uAxle.y, uAxle.z))) / uAxle.z;
+  float guard = mix(0.3, 1.0, smoothstep(1.0, 1.75, ra));
+  total *= guard;
+  moved = total + folds * k * guard;
+  return normalize(n - (grad + gfold * k) * guard);
 }`;
+
+/** Nakleykalar kuzovga yon, ust, old va orqa tomondan proyeksiya qilinadi (UV kerak emas — har qanday modelda ishlaydi). */
+const LIVERY = /* glsl */ `
+uniform sampler2D uLivery;
+uniform float uLiveryOn;
+uniform vec4 uBox;
+uniform float uFinish;
+uniform vec3 uShift;
+uniform vec4 uKey;
+uniform vec3 uKeyTo;
+vec4 liveryAt(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  float u = (p.z + uBox.x) / (2.0 * uBox.x);
+  float side = clamp(p.y / uBox.z, 0.004, 0.996);
+  vec2 uv;
+  if (a.y > 0.62 && n.y > 0.0) uv = vec2(u, 0.25 + 0.25 * clamp((p.x + uBox.y) / (2.0 * uBox.y), 0.004, 0.996));
+  else if (a.z > a.x * 1.35 && a.z > 0.5) {
+    float x = (p.x + uBox.y) / (2.0 * uBox.y);
+    uv = n.z < 0.0 ? vec2(0.5 * (1.0 - x), 0.25 * side) : vec2(0.5 + 0.5 * x, 0.25 * side);
+  } else uv = p.x < 0.0 ? vec2(u, 0.5 + 0.25 * side) : vec2(1.0 - u, 0.75 + 0.25 * side);
+  if (uv.x < 0.0 || uv.x > 1.0) return vec4(0.0);
+  return texture2D(uLivery, uv);
+}
+float carbonWeave(vec2 p, out float dir) {
+  p /= 0.011;
+  vec2 c = floor(p);
+  vec2 f = fract(p) - 0.5;
+  dir = step(mod(c.x - c.y, 4.0), 1.5);
+  float across = mix(f.x, f.y, dir);
+  return 0.55 + 0.45 * sqrt(max(0.0, 1.0 - 4.0 * across * across));
+}`;
+
+let blank: DataTexture | undefined;
+const emptyTexture = () => {
+  if (!blank) {
+    blank = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+    blank.needsUpdate = true;
+  }
+  return blank as Texture;
+};
+
+/** Bo'yoq materialining o'z uniformlari: nakleyka teksturasi, xameleon rangi va h.k. */
+export const createPaintUniforms = () => ({
+  uLivery: { value: emptyTexture() },
+  uLiveryOn: { value: 0 },
+  /** yarim uzunlik, yarim kenglik, balandlik */
+  uBox: { value: new Vector4(2.4, 0.95, 1.4, 0) },
+  /** 0 oddiy, 1 xameleon, 2 karbon, 3 metallik */
+  uFinish: { value: 0 },
+  uShift: { value: new Color('#7a3fd0') },
+  /** Teksturali kuzovda almashtiriladigan zavod rangi (w — yoqilgan) */
+  uKey: { value: new Vector4(0, 0, 0, 0) },
+  uKeyTo: { value: new Color('#ffffff') },
+});
+export type PaintUniforms = ReturnType<typeof createPaintUniforms>;
 
 export interface PatchOptions {
   glass?: boolean;
   light?: 'head' | 'tail';
+  /** Bo'yoq: nakleyka, xameleon, karbon */
+  paint?: boolean;
+  /** Rang va yaltirash har nuqtada berilgan (_mr atributi) */
+  mr?: boolean;
 }
 
 export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
   if (m.userData.patched) return m;
   m.userData.patched = true;
+  if (o.paint) m.userData.paint = createPaintUniforms();
   const previous = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     previous.call(m, shader, renderer);
-    Object.assign(shader.uniforms, bound.get(m) ?? shared);
+    Object.assign(shader.uniforms, bound.get(m) ?? shared, o.paint ? m.userData.paint : undefined);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${DENT_VERTEX}`)
+      .replace('#include <common>', `#include <common>\n${o.mr ? 'attribute vec4 _mr;\nvarying vec2 vMR;\n' : ''}${DENT_VERTEX}`)
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
         vec3 dentMove;
         float dentAmount;
+        vObjN = objectNormal;
+        ${o.mr ? 'vMR = _mr.xy;' : ''}
         objectNormal = dentWarp(position, objectNormal, dentMove, dentAmount);`,
       )
       .replace(
@@ -223,13 +311,46 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform vec4 uCrack;\nuniform vec4 uBroken;\nuniform float uRain;\nuniform float uTime;\nvarying vec3 vObj;\nvarying float vDent;\n${HASH}`,
+        `#include <common>\nuniform vec4 uCrack;\nuniform vec4 uBroken;\nuniform float uRain;\nuniform float uTime;\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying float vDent;\n${o.mr ? 'varying vec2 vMR;' : ''}\n${HASH}\n${o.paint ? LIVERY : ''}`,
       )
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         float dm = clamp(vDent, 0.0, 1.0);
         float scuff = 0.0;
+        ${
+          o.paint
+            ? /* glsl */ `
+        float decal = 0.0;
+        #ifdef USE_MAP
+        if (uKey.w > 0.5) {
+          // Teksturadagi zavod rangi tanlangan rangga almashadi, yozuv va nakleykalar joyida qoladi
+          float lum = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0001);
+          float keyLum = max(dot(uKey.rgb, vec3(0.299, 0.587, 0.114)), 0.0001);
+          float far = distance(diffuseColor.rgb / (lum + 0.03), uKey.rgb / (keyLum + 0.03));
+          float w = 1.0 - smoothstep(0.55, 1.35, far);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uKeyTo * clamp(lum / keyLum, 0.25, 2.2), w);
+        }
+        #endif
+        vec3 vn = normalize(vNormal);
+        float facing = abs(dot(vn, normalize(vViewPosition)));
+        if (uFinish > 0.5 && uFinish < 1.5) diffuseColor.rgb = mix(uShift, diffuseColor.rgb, smoothstep(0.18, 0.86, facing));
+        else if (uFinish > 1.5 && uFinish < 2.5) {
+          vec3 an = abs(vObjN);
+          vec2 cp = an.y > max(an.x, an.z) ? vObj.xz : an.x > an.z ? vObj.zy : vObj.xy;
+          float dir;
+          float weave = carbonWeave(cp, dir);
+          float fade = 1.0 - smoothstep(0.004, 0.012, length(fwidth(cp)));
+          float sheen = mix(0.55, 1.0, abs(dir - pow(facing, 1.6)));
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.03 + 0.018, diffuseColor.rgb * 0.05 + 0.05, mix(0.45, weave * sheen, fade));
+        }
+        if (uLiveryOn > 0.5) {
+          vec4 lv = liveryAt(vObj, normalize(vObjN));
+          decal = lv.a;
+          diffuseColor.rgb = mix(diffuseColor.rgb, lv.rgb / max(lv.a, 0.001), lv.a);
+        }`
+            : ''
+        }
         diffuseColor.rgb *= 1.0 - 0.16 * dm;
         ${
           o.glass
@@ -277,10 +398,16 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         /* glsl */ `#include <normal_fragment_maps>
         ${o.glass ? 'normal = normalize(normal + vec3(gv / max(gr, 0.01), 0.0) * drop * 0.55);' : ''}`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.72, scuff);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);');
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>\n${o.mr ? 'roughnessFactor *= vMR.y;' : ''}\n${o.paint ? 'roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.4), decal);' : ''}\nroughnessFactor = mix(roughnessFactor, 0.72, scuff);`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
+      );
   };
-  m.customProgramCacheKey = () => `dmg6${o.glass ? 'g' : ''}${o.light ?? ''}`;
+  m.customProgramCacheKey = () => `dmg7${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}`;
   m.needsUpdate = true;
   return m;
 }

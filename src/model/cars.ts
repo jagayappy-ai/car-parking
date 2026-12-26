@@ -2,7 +2,7 @@
 import { BoxGeometry, CylinderGeometry, Group, Material, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
 import type { RimId, VehicleSpec } from '../vehicles/specs';
 import { add, addLoft, makeWheel, mat, plate, sample, tube, type RimStyle } from './parts';
-import type { VisualWheel } from './visual';
+import type { MadeWheel } from './parts';
 
 interface Body {
   rim: RimStyle;
@@ -455,7 +455,7 @@ export function buildCar(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: 
   }
   add(root, new BoxGeometry(0.52, 0.11, 0.012), mat.plate, 0, sporty ? 0.46 : shape.tail[1] - 0.08, tail + 0.012);
 
-  const wheels: VisualWheel[] = [];
+  const wheels: MadeWheel[] = [];
   for (const front of [true, false]) {
     for (const side of [-1, 1]) {
       const style: RimStyle = opts.rims === 'stock' ? shape.rim : opts.rims;

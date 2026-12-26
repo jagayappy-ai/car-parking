@@ -114,7 +114,8 @@ export class VehiclePhysics {
 
     const { mass, width, height, length, wheelbase } = spec;
     const bike = spec.kind === 'bike';
-    this.com = new Vector3(0, spec.comHeight, wheelbase * (0.5 - spec.frontWeight));
+    const axleF = spec.axleZ ?? -wheelbase / 2;
+    this.com = new Vector3(0, spec.comHeight, axleF + wheelbase * (1 - spec.frontWeight));
     this.inertia = bike
       ? new Vector3(90, 110, 40)
       : new Vector3(
@@ -132,7 +133,7 @@ export class VehiclePhysics {
         const driveShare =
           spec.drive === 'AWD' ? (front ? 0.3 : 0.7) : spec.drive === 'FWD' ? (front ? 1 : 0) : front ? 0 : 1;
         this.wheels.push({
-          local: new Vector3((side * spec.track) / 2, y, ((front ? -1 : 1) * wheelbase) / 2),
+          local: new Vector3((side * spec.track) / 2, y, front ? axleF : axleF + wheelbase),
           front,
           left: side < 0,
           drive: driveShare / sides.length,

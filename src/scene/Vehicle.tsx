@@ -12,6 +12,7 @@ import { Group, Quaternion, SpotLight, Vector3 } from 'three';
 import { chassisShape, createPhysics, setMass, type DriveInput } from '../physics/vehicle';
 import type { Tuning, VehicleSpec } from '../vehicles/specs';
 import { useVisual } from '../model/useVisual';
+import { fitSpec, type Visual } from '../model/visual';
 import { addDent, syncDamage, type DamageState } from '../model/patch';
 import { SPAWN, heightAt, surfaceAt } from '../world/terrain';
 import { zoneAt } from '../world/arena';
@@ -36,7 +37,14 @@ interface Props {
 
 const UP = new Vector3(0, 1, 0);
 
-export function Vehicle({ spec, tune, target, fx, player = 0 }: Props) {
+/** Model tayyor bo'lgach mashina yo'lga chiqadi. */
+export function Vehicle(props: Props) {
+  const built = useVisual(props.spec, props.tune);
+  const spec = useMemo(() => built && fitSpec(props.spec, built.visual), [built, props.spec]);
+  return built && spec ? <VehicleBody {...props} spec={spec} visual={built.visual} /> : null;
+}
+
+function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { visual: Visual }) {
   const telemetry = telemetries[player];
   const audio = audios[player];
   const pultInput = pultInputs[player];
@@ -44,7 +52,6 @@ export function Vehicle({ spec, tune, target, fx, player = 0 }: Props) {
   const lean = useRef<Group>(null);
   const { world, rapier } = useRapier();
   const physics = useMemo(() => createPhysics(spec, tune, useSettings.getState().wear[spec.id]), [spec, tune]);
-  const visual = useVisual(spec, tune);
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), [rapier]);
   const shape = useMemo(() => chassisShape(spec), [spec]);
   const score = useMemo(() => new DriftScore(), []);
@@ -206,13 +213,15 @@ export function Vehicle({ spec, tune, target, fx, player = 0 }: Props) {
       const p = physics.wheels[idx];
       if (!p) continue;
       w.pivot.position.y = w.baseY - physics.ride + (p.compression - physics.sag) - (blownNow[idx] ? 0.035 : 0);
-      w.pivot.rotation.set(-p.spin, -p.steer, 0, 'YXZ');
+      w.pivot.rotation.y = -p.steer;
+      w.spin.rotation.x = -p.spin;
     }
 
     // Eshiklar va salon
     if (doorsOpen && physics.speed > 25) game.toggleDoors(false, player);
     visual.setDoors(doorsOpen);
     visual.tick(dt);
+    visual.setSteer(state.current.input.steer);
     const inside = camMode === 'cockpit' && !paused;
     visual.cockpit?.setInside(camMode === 'cockpit');
     visual.cockpit?.update({ speed: physics.speed, rpm: physics.rpm, redline: physics.redline, gear: physics.gearLabel, steer: state.current.input.steer }, inside);
@@ -382,11 +391,11 @@ export function Vehicle({ spec, tune, target, fx, player = 0 }: Props) {
     const dir = inward.multiplyScalar(0.7);
     if (heading.lengthSq() > 0.5) dir.addScaledVector(heading.normalize(), -0.3);
     dir.normalize();
-    const depth = Math.min(0.42, 0.017 * strength ** 1.2);
-    const d: [number, number, number] = [dir.x * depth, dir.y * depth + (local.z < -0.4 ? depth * 0.5 : local.y > spec.height * 0.75 ? -depth * 0.6 : 0), dir.z * depth];
+    const depth = Math.min(0.24, 0.012 * strength ** 1.2);
+    const d: [number, number, number] = [dir.x * depth, dir.y * depth + (local.z < -0.4 ? depth * 0.45 : local.y > spec.height * 0.75 ? -depth * 0.6 : 0), dir.z * depth];
     const next = addDent(
       damage.current,
-      { p: [local.x, local.y, local.z], r: 0.38 + depth * 1.1, d },
+      { p: [local.x, local.y, local.z], r: 0.36 + depth * 1.3, d },
       strength > 3.4 ? Math.min(1, (strength - 2.2) / 5) : 0,
       strength > 5 ? 1 : strength > 3.6 ? 0.6 : 0,
     );

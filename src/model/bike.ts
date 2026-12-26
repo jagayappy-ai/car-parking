@@ -2,7 +2,7 @@
 import { BoxGeometry, CylinderGeometry, Group, Material, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
 import type { VehicleSpec } from '../vehicles/specs';
 import { add, addLoft, ball, limb, makeWheel, mat, plate, sample, tube } from './parts';
-import type { VisualWheel } from './visual';
+import type { MadeWheel } from './parts';
 
 export function buildBike(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake: MeshStandardMaterial) {
   const root = new Group();
@@ -75,7 +75,19 @@ export function buildBike(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake:
   fender(half, 1.0, 2.2, 0.045, mat.trim);
   fender(-half, 0.5, 2.2, 0.05, paint);
 
-  // Haydovchi: sportcha engashgan holat
+  buildRider(root, paint);
+
+  const wheels: MadeWheel[] = [true, false].map((front) => {
+    const pivot = makeWheel(r, front ? 0.12 : spec.wheelWidth, 'bike');
+    pivot.position.set(0, r, front ? -half : half);
+    root.add(pivot);
+    return { pivot, front, left: false, baseY: r, radius: r };
+  });
+  return { root, wheels };
+}
+
+/** Haydovchi: sportcha engashgan holat. GLB mototsiklda ham shu haydovchi o'tiradi. */
+export function buildRider(root: Group, paint: Material) {
   limb(root, [0, 0.99, 0.24], [0, 1.03, 0.14], 0.12, mat.suit);
   limb(root, [0, 1.04, 0.14], [0, 1.24, -0.07], 0.125, mat.suit);
   ball(root, [0, 1.23, -0.05], 0.15, mat.suit);
@@ -102,12 +114,4 @@ export function buildBike(spec: VehicleSpec, paint: MeshPhysicalMaterial, brake:
     ball(root, [side * 0.29, 0.72, -0.14], 0.035, mat.stripe);
     limb(root, ankle, [side * 0.22, 0.38, 0.03], 0.048, mat.trim);
   }
-
-  const wheels: VisualWheel[] = [true, false].map((front) => {
-    const pivot = makeWheel(r, front ? 0.12 : spec.wheelWidth, 'bike');
-    pivot.position.set(0, r, front ? -half : half);
-    root.add(pivot);
-    return { pivot, front, left: false, baseY: r, radius: r };
-  });
-  return { root, wheels };
 }
