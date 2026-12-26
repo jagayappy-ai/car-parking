@@ -263,11 +263,11 @@ export const RIMS: Record<RimId, string> = {
   deep: 'Chuqur',
 };
 
-/** front/rear — tutish koeffitsiyenti, peak — eng katta tutish burchagi (rad), slide — sirpanishdagi ulush, wear — yeyilish tezligi */
+/** front/rear — tutish koeffitsiyenti, peak — eng katta tutish burchagi (rad), slide — sirpanishdagi ulush */
 export const TIRES = {
-  normal: { label: 'Oddiy', front: 1.0, rear: 1.0, peak: 0.14, slide: 0.85, spin: 0.62, wear: 1 },
-  sport: { label: 'Sport', front: 1.14, rear: 1.14, peak: 0.12, slide: 0.86, spin: 0.62, wear: 1.3 },
-  drift: { label: 'Drift', front: 1.12, rear: 0.86, peak: 0.17, slide: 0.84, spin: 0.56, wear: 1.7 },
+  normal: { label: 'Oddiy', front: 1.0, rear: 1.0, peak: 0.14, slide: 0.85, spin: 0.62 },
+  sport: { label: 'Sport', front: 1.14, rear: 1.14, peak: 0.12, slide: 0.86, spin: 0.62 },
+  drift: { label: 'Drift', front: 1.12, rear: 0.86, peak: 0.17, slide: 0.84, spin: 0.56 },
 } as const;
 
 export const BRAKES = {

@@ -51,7 +51,7 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
   const body = useRef<RapierRigidBody>(null);
   const lean = useRef<Group>(null);
   const { world, rapier } = useRapier();
-  const physics = useMemo(() => createPhysics(spec, tune, useSettings.getState().wear[spec.id]), [spec, tune]);
+  const physics = useMemo(() => createPhysics(spec, tune), [spec, tune]);
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }), [rapier]);
   const shape = useMemo(() => chassisShape(spec), [spec]);
   const score = useMemo(() => new DriftScore(), []);
@@ -67,7 +67,6 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     exhaust: 0,
     air: 0,
     compression: [0, 0, 0, 0],
-    blow: physics.blowId,
     vel: new Vector3(),
     best: useSettings.getState().best,
     hud: 0,
@@ -97,15 +96,11 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     return () => audio.setMuted(true);
   }, [spec, tune, spawn, driftMode]);
 
-  // Ezilish va yoriqlar shaderga uzatiladi; ballon yeyilishi vaqti-vaqti bilan saqlanadi.
+  // Ezilish va yoriqlar shaderga uzatiladi, rekord oxirida saqlanadi.
   useEffect(() => {
     syncDamage(damage.current, visual.u);
     syncBeam();
-    const save = () => useSettings.getState().setWear(spec.id, [...physics.wear]);
-    const id = setInterval(save, 3000);
     return () => {
-      clearInterval(id);
-      save();
       if (driftMode && score.total > state.current.best) useSettings.getState().setBest(score.total);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,17 +197,15 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
     telemetry.score.current = Math.round(score.current);
     telemetry.score.mult = score.mult;
     telemetry.note = driftMode ? score.noteVisible : '';
-    telemetry.wear = physics.wear;
     if (driftMode && score.total > telemetry.best) telemetry.best = score.total;
 
     visual.setBrake(physics.braking || state.current.input.hand);
     if (lean.current) lean.current.rotation.z = -physics.lean;
-    const blownNow = physics.blown;
     for (const w of visual.wheels) {
       const idx = physics.wheels.findIndex((o) => o.front === w.front && (spec.kind === 'bike' || o.left === w.left));
       const p = physics.wheels[idx];
       if (!p) continue;
-      w.pivot.position.y = w.baseY - physics.ride + (p.compression - physics.sag) - (blownNow[idx] ? 0.035 : 0);
+      w.pivot.position.y = w.baseY - physics.ride + (p.compression - physics.sag);
       w.pivot.rotation.y = -p.steer;
       w.spin.rotation.x = -p.spin;
     }
@@ -271,23 +264,6 @@ function VehicleBody({ spec, tune, target, fx, player = 0, visual }: Props & { v
       if (puff && w.slip > 0.35) fx.smoke.emit(w.contact, tmp.b, Math.min(1, (w.slip - 0.15) * 2) * (w.front ? 0.35 : 1));
     });
 
-    // Ballon yorilishi
-    if (physics.blowId !== s.blow) {
-      s.blow = physics.blowId;
-      const w = physics.wheels[physics.blowWheel];
-      audio.blowout();
-      telemetry.blowId++;
-      telemetry.shake = Math.max(telemetry.shake, 0.8);
-      if (w) {
-        fx.sparks.emit(w.contact, tmp.b, 26);
-        for (let k = 0; k < 12; k++) fx.smoke.emit(w.contact, tmp.b, 0.9);
-      }
-    }
-    // Yorilgan g'ildirak disk bilan yerga ishqalanib uchqun chiqaradi
-    blownNow.forEach((on, i) => {
-      const w = physics.wheels[i];
-      if (on && w.grounded && physics.speed > 8 && puff) fx.sparks.emit(w.contact, tmp.b, 1);
-    });
 
     // Egzoz tutuni
     s.exhaust += dt;

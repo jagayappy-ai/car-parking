@@ -51,4 +51,4 @@ npx vercel --prod
 - Eshiklar («Eshik» tugmasi garajda va telefonda), salon kamerasi (rul telefon bilan buriladi).
 - Zarbadan ezilish, shisha yorilishi, chiroqlar sinishi; garajda «Ta'mirlash».
 - Yomg'ir (zarralar, ho'l asfalt, ko'lmaklar, tomchilar, tuman, tutilish -35%), Drift rejimi va maxsus maydon.
-- Pacejka shina modeli, og'irlik ko'chishi, ballon yeyilishi va yorilishi, differensial/turbo/tutun/disk/osma sozlamalari.
+- Pacejka shina modeli, og'irlik ko'chishi, differensial/turbo/tutun/disk/osma sozlamalari.

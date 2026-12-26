@@ -381,36 +381,6 @@ class GameAudio {
     this.burst(open ? 0.01 : 0.02, 4200, 0.12, 0.025);
   }
 
-  /** Ballon yorilishi: portlash va havo chiqishi. */
-  blowout() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    this.burst(0, 3200, 1, 0.22);
-    this.burst(0.01, 600, 0.8, 0.35);
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.frequency.setValueAtTime(130, t);
-    osc.frequency.exponentialRampToValueAtTime(32, t + 0.3);
-    g.gain.setValueAtTime(0.7, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    osc.connect(g).connect(this.master);
-    osc.start(t);
-    osc.stop(t + 0.4);
-    // Havo chiqishi
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 3000;
-    const hiss = ctx.createGain();
-    hiss.gain.setValueAtTime(0.3, t + 0.05);
-    hiss.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
-    src.connect(hp).connect(hiss).connect(this.master);
-    src.start(t + 0.05, Math.random());
-    src.stop(t + 2.3);
-  }
-
   setMuted(muted: boolean) {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);

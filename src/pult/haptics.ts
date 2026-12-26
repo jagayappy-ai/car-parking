@@ -23,7 +23,6 @@ export function createHaptics(feedback: Feedback) {
   let level = 0;
   let hi: number | undefined;
   let bi: number | undefined;
-  let bl: number | undefined;
   let gear = '';
 
   const play = (priority: number, pattern: number[], sound = 0) => {
@@ -43,14 +42,11 @@ export function createHaptics(feedback: Feedback) {
       const hit = hi !== undefined && m.hi !== hi;
       const bump = bi !== undefined && m.bi !== bi;
       const shifted = gear !== '' && m.g !== gear;
-      const blown = bl !== undefined && m.bl !== bl;
-      bl = m.bl;
       hi = m.hi;
       bi = m.bi;
       gear = m.g;
 
-      if (blown) play(8, [320, 60, 260, 60, 200, 60, 140], 1);
-      else if (hit) play(6, [Math.round(Math.max(50, Math.min(400, 40 + m.hit * 28)))], Math.min(1, m.hit / 10));
+      if (hit) play(6, [Math.round(Math.max(50, Math.min(400, 40 + m.hit * 28)))], Math.min(1, m.hit / 10));
       else if (bump) play(5, [Math.round(20 + m.bm * 50)], 0.3 * m.bm);
       else if (shifted) play(4, [22], 0.15);
       else if (!m.gr) return;

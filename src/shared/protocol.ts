@@ -26,8 +26,6 @@ export interface Telemetry {
   /** urilish kuchi va tartib raqami; notekislik zarbasi */
   hit: number;
   hi: number;
-  /** ballon yorilishi tartib raqami */
-  bl: number;
   bm: number;
   bi: number;
 }

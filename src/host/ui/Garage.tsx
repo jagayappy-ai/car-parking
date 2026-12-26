@@ -54,7 +54,7 @@ const onOff = [
 ] as const;
 
 export function Garage() {
-  const { car, car2, setCar2, tunings, quality, mode, weather, time, wear, damage, setCar, tune, setQuality, setMode, setWeather, setTime, newTires, repair } = useSettings();
+  const { car, car2, setCar2, tunings, quality, mode, weather, time, damage, setCar, tune, setQuality, setMode, setWeather, setTime, repair } = useSettings();
   const doors = useGame((s) => s.doors);
   const inside = useGame((s) => s.inside);
   const [tab, setTab] = useState<Tab>('body');
@@ -62,7 +62,6 @@ export function Garage() {
   const bike = spec.kind === 'bike';
   const t = tunings[car];
   const linked = useLink((s) => s.linked);
-  const w = wear[car] ?? [0, 0, 0, 0];
   const dmg = damage[car];
   const damaged = !!dmg && (dmg.dents.length > 0 || dmg.crack > 0 || dmg.broken.some(Boolean));
 
@@ -116,14 +115,6 @@ export function Garage() {
             </div>
           ))}
         </dl>
-        <div className="wear" title="Ballon yeyilishi">
-          {w.map((x, i) => (
-            <span key={i} className={x >= 1 ? 'blown' : x > 0.75 ? 'bad' : x > 0.45 ? 'mid' : ''}>
-              <i style={{ width: `${Math.min(100, x * 100)}%` }} />
-              <em>{x >= 1 ? 'yorilgan' : `${Math.round(x * 100)}%`}</em>
-            </span>
-          ))}
-        </div>
         {spec.credit && (
           <p className="credit">
             Model: «{spec.credit.title}», muallif {spec.credit.author}, {spec.credit.license}
@@ -191,9 +182,6 @@ export function Garage() {
             <Segment label="Turi" value={t.tires} onChange={(tires) => tune({ tires })} options={options(TIRES)} />
             <Range label="Kengligi" value={t.tireWidth} text={`${t.tireWidth > 0 ? '+' : ''}${t.tireWidth} mm`} min={-20} max={40} step={10} onChange={(tireWidth) => tune({ tireWidth })} />
             <Range label="Bosim" value={t.pressure} text={`${t.pressure.toFixed(1)} bar`} min={1.6} max={3} step={0.1} onChange={(pressure) => tune({ pressure })} />
-            <button className="wide" onClick={newTires} disabled={w.every((x) => x < 0.01)}>
-              Yangi ballonlar
-            </button>
           </>
         )}
 
@@ -259,9 +247,6 @@ export function Garage() {
           </button>
           <button onClick={doRepair} disabled={!damaged}>
             Ta’mirlash
-          </button>
-          <button onClick={newTires} disabled={w.every((x) => x < 0.01)}>
-            Yangi ballonlar
           </button>
         </div>
         <div className="row">

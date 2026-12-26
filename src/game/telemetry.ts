@@ -27,9 +27,6 @@ export const makeTelemetry = (player = 0) => ({
   bump: 0,
   bumpId: 0,
   score: { total: 0, current: 0, mult: 1 },
-  /** Ballon yeyilishi (0..1) va yorilish tartib raqami */
-  wear: [0, 0, 0, 0] as number[],
-  blowId: 0,
   /** Drift rejimi: ochko hisoblanadimi, zona nomi, bonus matni */
   scoring: false,
   zone: '',

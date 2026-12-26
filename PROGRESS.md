@@ -38,14 +38,14 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 ## 2. Foydalanuvchi modellari
 - [x] S1000RR  - [x] Cobalt  - [x] Nexia  - [x] Huracan  - [x] Skyline GT500  - [x] Chaser  - [x] Mark II
 - [x] Real o'lcham, yo'nalish, g'ildirak yerda; fizika g'ildirak joyini modeldan oladi (fitSpec)
-- [~] G'ildirak aylanishi va burilishini o'yinda alohida skrinshot bilan ko'rish
+- [x] G'ildirak aylanadi va buriladi (o'yinda rul burib ko'rildi)
 - [x] Bo'yoq, oyna, fara, disk ajratilgan; rang faqat kuzovga. Skyline, Chaser, Mark II va S1000RR kuzovi suratli (tekstura): ularda zavod rangi almashtiriladi, yozuvlar qoladi
 - [x] Siqilgan (Meshopt, WebP): 205 MB asl fayl o'rniga jami 16 MB, asli saqlangan
 - Mark II skaner (fotogrammetriya): yer va toshlar kesildi, g'ildiraklari o'rniga aylanadigan g'ildirak qo'yildi. Salon va ochiladigan eshik yo'q
 
 ## 6. Ballon yemirilishi olib tashlash
-- [ ] Fizika  - [ ] Ko'rsatkich  - [ ] "Yangi ballonlar"  - [ ] Kod
-- [ ] Tutun, shina izi, "Ta'mirlash" qolgan
+- [x] Fizika  - [x] Ko'rsatkich  - [x] "Yangi ballonlar"  - [x] Kod (telefon titrashi, yorilish ovozi, saqlangan eski ma'lumot ham)
+- [x] Tutun, shina izi, "Ta'mirlash" qolgan
 
 ## 4. Yangi dizayn
 - [ ] 3D garaj (g'isht, plitka, tokcha, asbob, shina, tom yorug'ligi, polda aks, sichqoncha)

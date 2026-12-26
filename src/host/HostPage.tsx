@@ -89,7 +89,6 @@ export default function HostPage() {
             abs: telemetry.abs ? 1 : 0,
             hit: Math.round(telemetry.hit * 10) / 10,
             hi: telemetry.hitId,
-            bl: telemetry.blowId,
             bm: Math.round(telemetry.bump * 100) / 100,
             bi: telemetry.bumpId,
           },
