@@ -23,6 +23,7 @@ import { buildPlaceholder } from './placeholder';
 import { buildCockpit, type Cockpit } from './cockpit';
 import { makeCaliper, makeFarWheel, makeRollingWheel, type WheelShape } from './wheel';
 import { applyPaint, applyTint, createMaterials, type CarMaterials, type MaterialKind } from './materials';
+import { Livery, fontReady, type FactoryLivery } from './livery';
 import { baked, bakedCached, tessellated } from './tessellate';
 import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
 
@@ -156,6 +157,8 @@ interface Base {
   rimMats: MeshStandardMaterial[];
   /** Zavod qanoti alohida tugun bo'lsa */
   spoiler: Object3D | null;
+  /** Zavod naqshi (poyga chiziqlari va h.k.) */
+  livery: FactoryLivery | null;
   /** Kod bilan yasalgan mashinaning zavod diski */
   design: Partial<WheelShape> | null;
   doors: VisualDoor[] | null;
@@ -326,7 +329,7 @@ function optimizedBase(glb: Group, mats: CarMaterials): Base {
   const rim = meta.rim
     ? { color: new Color().setRGB(...meta.rim.color, LinearSRGBColorSpace), metalness: Math.max(0.5, meta.rim.mr[0]), roughness: Math.min(0.5, Math.max(0.12, meta.rim.mr[1])) }
     : RIM;
-  return { near, far: farBody ? far : null, wheels, stock, doors, rolling, steering, rim, rimMats, spoiler, design: null, tails, skins, deformable: true };
+  return { near, far: farBody ? far : null, wheels, stock, doors, rolling, steering, rim, rimMats, spoiler, livery: null, design: null, tails, skins, deformable: true };
 }
 
 // ------------------------------------------------------------------ 2) ishlovsiz GLB (public/models/<id>.glb ga tashlangan)
@@ -443,7 +446,7 @@ function rawBase(glb: Group, spec: VehicleSpec, mats: CarMaterials): Base {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
   }
-  return { near, far: null, wheels, stock: new Map(wheels.map((w) => [w, { body: [w.spin.children[0]].filter(Boolean), tires: [], caliper: null }])), doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, design: null, tails: [mats.tail, mats.redglass], skins: [], deformable: false };
+  return { near, far: null, wheels, stock: new Map(wheels.map((w) => [w, { body: [w.spin.children[0]].filter(Boolean), tires: [], caliper: null }])), doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, livery: null, design: null, tails: [mats.tail, mats.redglass], skins: [], deformable: false };
 }
 
 // ------------------------------------------------------------------ 3) kod bilan yasalgan model
@@ -463,7 +466,7 @@ function builtBase(spec: VehicleSpec, mats: CarMaterials): Base {
     return wheel;
   });
   const stock: Base['stock'] = new Map(wheels.map((w) => [w, { body: spec.kind === 'bike' ? [...w.spin.children] : [], tires: [], caliper: null }]));
-  return { near: root, far: null, wheels, stock, doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, design: { style: 'twin', depth: 0.3 }, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
+  return { near: root, far: null, wheels, stock, doors: null, rolling, steering: null, rim: RIM, rimMats: [], spoiler: null, livery: null, design: { style: 'twin', depth: 0.3 }, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
 }
 
 // ------------------------------------------------------------------ eshiklar va zarba uchun tayyorlash
@@ -684,6 +687,24 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
     for (const d of doors) d.pivot.rotation.y = d.side * swing * e;
   };
 
+  // Nakleyka qatlami faqat kerak bo'lganda yaratiladi
+  const coats = [mats.paint, ...base.skins].map((m) => m.userData.paint as PaintUniforms);
+  for (const c of coats) c.uBox.value.set(spec.length / 2, spec.width / 2, spec.height, 0);
+  let livery: Livery | null = null;
+  const dress = (t: Tuning) => {
+    const need = t.decals.length > 0 || !!base.livery;
+    if (need && !livery) {
+      livery = new Livery(spec, base.livery);
+      const now = livery;
+      void fontReady.then(() => now.set(last?.decals ?? t.decals));
+    }
+    for (const c of coats) {
+      c.uLiveryOn.value = need ? 1 : 0;
+      if (livery) c.uLivery.value = livery.texture;
+    }
+    livery?.set(t.decals);
+  };
+
   let last: Tuning | null = null;
   const changed = (tuneNow: Tuning, ...keys: (keyof Tuning)[]) => !last || keys.some((k) => last![k] !== tuneNow[k]);
 
@@ -721,6 +742,7 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
         for (const m of base.rimMats) m.color.set(t.rimColor || '#ffffff');
       }
       if (changed(t, 'rims', 'rimSize', 'rimWidth', 'rimDepth', 'tires', 'profile', 'tireText', 'tireTextColor', 'arches', 'camber')) fitWheels(t);
+      if (changed(t, 'decals')) dress(t);
       if (base.spoiler && changed(t, 'spoiler')) base.spoiler.visible = t.spoiler === 'stock';
       last = t;
     },

@@ -370,7 +370,10 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         if (uLiveryOn > 0.5) {
           vec4 lv = liveryAt(vObj, normalize(vObjN));
           decal = lv.a;
-          diffuseColor.rgb = mix(diffuseColor.rgb, lv.rgb / max(lv.a, 0.001), lv.a);
+          vec3 ink = clamp(lv.rgb / max(lv.a, 0.004), 0.0, 1.0);
+          // Tekstura sRGB qiymatida saqlanadi (chetlari toza chiqishi uchun), chiziqli rangga shu yerda o'giriladi
+          ink = mix(ink / 12.92, pow((ink + 0.055) / 1.055, vec3(2.4)), step(0.04045, ink));
+          diffuseColor.rgb = mix(diffuseColor.rgb, ink, lv.a);
         }`
             : ''
         }
@@ -435,7 +438,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg8${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
+  m.customProgramCacheKey = () => `dmg9${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }
