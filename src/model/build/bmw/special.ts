@@ -7,7 +7,7 @@ import type { FactoryLivery } from '../../livery';
 import { diffuserKit, frontKit, rearKit, sillKit, spoilerKit, wing } from '../../kit';
 import { base, dress, rearEnd, tails } from './common';
 
-const HOM = base({ L: 4.7, W: 0.925, H: 1.3, f: 0.9, wb: 2.75, r: 0.352, nose: 0.76, hood: 0.875, cowl: 0.94, belt: 0.905, boot: 0.99, cab: [1.72, 2.32, 3.2, 4.02], flares: [{ out: 0.05, ring: 0.34 }, { out: 0.105, ring: 0.36 }] });
+const HOM = base({ L: 4.7, W: 0.925, H: 1.3, f: 0.9, wb: 2.75, r: 0.352, nose: 0.76, hood: 0.875, cowl: 0.94, belt: 0.905, boot: 0.99, cab: [1.72, 2.32, 3.2, 4.02], look: 'muscle', flares: [{ out: 0.05, ring: 0.34 }, { out: 0.105, ring: 0.36 }] });
 export const csl_hommage: CarPlan = {
   shape: HOM, track: [1.74, 1.8], tire: [0.275, 0.31], rimScale: 0.78,
   wheel: { style: 'multi', depth: 0.4 }, rim: { color: '#cfd2d5', metalness: 1, roughness: 0.15 },

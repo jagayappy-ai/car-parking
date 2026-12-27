@@ -7,7 +7,7 @@ import type { FactoryLivery } from '../../livery';
 import { archKit, diffuserKit, frontKit, rearKit, sillKit, spoilerKit, wing } from '../../kit';
 import { base, dress, led, rearEnd, tails } from './common';
 
-const F92 = base({ L: 4.87, W: 0.935, H: 1.36, f: 0.89, wb: 2.83, r: 0.352, nose: 0.72, hood: 0.88, cowl: 0.965, belt: 0.935, boot: 1.03, cab: [1.58, 2.28, 3.3, 4.2], flares: [{ out: 0.035, ring: 0.3 }, { out: 0.06, ring: 0.36 }] });
+const F92 = base({ L: 4.87, W: 0.935, H: 1.36, f: 0.89, wb: 2.83, r: 0.352, nose: 0.72, hood: 0.88, cowl: 0.965, belt: 0.935, boot: 1.03, cab: [1.58, 2.28, 3.3, 4.2], look: 'soft', flares: [{ out: 0.035, ring: 0.3 }, { out: 0.06, ring: 0.36 }] });
 const GTE = base({ L: 4.98, W: 0.94, H: 1.21, f: 0.94, wb: 2.88, r: 0.345, nose: 0.62, hood: 0.8, cowl: 0.865, belt: 0.835, boot: 0.92, cab: [1.78, 2.44, 3.36, 4.3], bottom: 0.085, flares: [{ out: 0.105, ring: 0.3, box: 0.5 }, { out: 0.115, ring: 0.32, box: 0.5 }] });
 
 /** Keng, oltiburchakka yaqin panjara */
@@ -23,7 +23,7 @@ export const m8wb: CarPlan = {
     for (const [y, k] of [[0.22, 0], [0.3, 0.03], [0.38, 0.06]]) intake(c, rounded([[0.46 + k, y], [0.82, y], [0.86, y + 0.055], [0.5 + k, y + 0.055]], 0.016), { depth: 0.08, wall: C.gloss });
     intake(c, rounded([[-0.02, 0.2], [0.34, 0.2], [0.38, 0.33], [-0.02, 0.33]], [0, 0.03, 0.03, 0]), { depth: 0.09, mesh: 0.03 });
     intake(c, c.side(rounded([[1.38, 0.5], [1.52, 0.48], [1.56, 0.7], [1.42, 0.72]], 0.02)), { depth: 0.05, frame: C.gloss });
-    dress(c, { pillar: 2.98, trim: C.gloss, roof: 'carbon', mirror: { kind: 'carbon' } });
+    dress(c, { pillar: 2.98, kink: 0, quarter: 0.08, trim: C.gloss, roof: 'carbon', mirror: { kind: 'carbon' } });
     tails(c, [0.36, 1.02], [0.74, 0.88], 'L');
     rearEnd(c, [0.44, 0.56], 0.3, 0.046, { look: C.steel });
   },
@@ -40,7 +40,7 @@ export const m8comp: CarPlan = {
     intake(c, rounded([[0.44, 0.21], [0.82, 0.21], [0.88, 0.4], [0.76, 0.48], [0.5, 0.36]], 0.03), { depth: 0.09, slats: 0.09, slatAngle: 0 });
     intake(c, rounded([[-0.02, 0.21], [0.36, 0.21], [0.42, 0.36], [-0.02, 0.36]], [0, 0.03, 0.04, 0]), { depth: 0.09, mesh: 0.03 });
     intake(c, c.side(rounded([[1.38, 0.5], [1.5, 0.48], [1.54, 0.7], [1.42, 0.72]], 0.02)), { depth: 0.05, frame: C.gloss });
-    dress(c, { pillar: 2.98, trim: C.gloss, roof: 'carbon', mirror: { kind: 'plain', look: C.gloss } });
+    dress(c, { pillar: 2.98, kink: 0, quarter: 0.08, trim: C.gloss, roof: 'carbon', mirror: { kind: 'plain', look: C.gloss } });
     tails(c, [0.36, 1.02], [0.74, 0.88], 'L');
     rearEnd(c, [0.44, 0.56], 0.3, 0.046);
   },

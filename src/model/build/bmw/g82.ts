@@ -9,8 +9,8 @@ import type { FactoryLivery } from '../../livery';
 import { archKit, diffuserKit, frontKit, rearKit, sillKit, spoilerKit, wing } from '../../kit';
 import { base, dress, led, rearEnd, tails } from './common';
 
-const G82 = base({ L: 4.79, W: 0.92, H: 1.39, f: 0.86, wb: 2.86, r: 0.35, nose: 0.76, hood: 0.92, cowl: 1.0, belt: 0.965, boot: 1.06, cab: [1.52, 2.18, 3.28, 4.1] });
-const G80 = base({ L: 4.79, W: 0.925, H: 1.43, f: 0.86, wb: 2.86, r: 0.35, nose: 0.76, hood: 0.93, cowl: 1.01, belt: 0.985, boot: 1.09, cab: [1.48, 2.12, 3.42, 4.18] });
+const G82 = base({ L: 4.79, W: 0.92, H: 1.39, f: 0.86, wb: 2.86, r: 0.35, nose: 0.76, hood: 0.92, cowl: 1.0, belt: 0.965, boot: 1.06, cab: [1.52, 2.14, 3.4, 4.08], look: 'sharp' });
+const G80 = base({ L: 4.79, W: 0.925, H: 1.43, f: 0.86, wb: 2.86, r: 0.35, nose: 0.76, hood: 0.93, cowl: 1.01, belt: 0.985, boot: 1.09, cab: [1.46, 2.04, 3.56, 4.14], look: 'sharp' });
 const GT3 = base(
   { L: 5.02, W: 0.94, H: 1.25, f: 0.98, wb: 2.92, r: 0.345, nose: 0.68, hood: 0.83, cowl: 0.9, belt: 0.875, boot: 0.93, cab: [1.78, 2.42, 3.42, 4.3], bottom: 0.09, flares: [{ out: 0.1, ring: 0.27, box: 0.75 }, { out: 0.11, ring: 0.28, box: 0.75 }] },
 );
@@ -122,7 +122,7 @@ export const m3g80: CarPlan = {
     led(c, [0.4, 0.92], [0.61, 0.725], 'hook');
     intake(c, rounded([[0.34, 0.2], [0.82, 0.2], [0.9, 0.42], [0.8, 0.52], [0.66, 0.4], [0.4, 0.36]], [0.03, 0.03, 0.02, 0.02, 0.03, 0.03]), { depth: 0.1, slats: 0.09, slatAngle: 20, thick: 0.014 });
     intake(c, c.side(rounded([[1.3, 0.62], [1.45, 0.6], [1.48, 0.74], [1.34, 0.76]], 0.015)), { depth: 0.04, frame: C.gloss });
-    dress(c, { pillar: 2.56, four: true, trim: C.gloss, roof: 'carbon', mirror: { kind: 'carbon' }, quarter: 0.16 });
+    dress(c, { pillar: 2.56, four: true, trim: C.gloss, roof: 'carbon', mirror: { kind: 'carbon' }, quarter: 0.16, kink: 0.18 });
     tails(c, [0.36, 1.0], [0.78, 0.93], 'L');
     rearEnd(c, [0.3, 0.42], 0.31, 0.05);
   },

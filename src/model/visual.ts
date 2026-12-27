@@ -28,6 +28,7 @@ import { Hull } from './hull';
 import { archKit, diffuserKit, frontKit, hoodKit, rearKit, sillKit, spoilerKit, tipsKit } from './kit';
 import { assemble, planCab } from './build/assemble';
 import { PLANS } from './build/plans';
+import { jzx100 } from './build/jzx100';
 import { Livery, fontReady, type FactoryLivery } from './livery';
 import { baked, bakedCached, tessellated } from './tessellate';
 import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
@@ -756,8 +757,34 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
     near.add(rider);
     for (const mesh of meshesOf(rider)) mesh.castShadow = true;
   }
-  const cockpit = buildCockpit(plan && !spec.cab ? { ...spec, cab: planCab(plan) } : spec, !glb, !plan);
-  if (cockpit) near.add(cockpit.group);
+  // Skaner modelning salonini kod bilan yasalgani almashtiradi (faqat salon kamerasida)
+  const hollow = glb && spec.id === 'mark2' ? jzx100 : null;
+  const cabin = plan ?? hollow;
+  // Bu modellarning salonida rul va asboblar yo'q
+  const noWheel = !!glb && (spec.id === 'm5' || spec.id === 'lambo');
+  const cockpit = buildCockpit(cabin && !spec.cab ? { ...spec, cab: planCab(cabin) } : spec, !glb || !!hollow || noWheel, !cabin);
+  if (cockpit && noWheel) {
+    cockpit.group.visible = false;
+    cockpit.setInside = (on) => void (cockpit.group.visible = on);
+  }
+  if (cockpit) (hollow ? root : near).add(cockpit.group);
+  if (cockpit && hollow) {
+    let made: Group | null = null;
+    cockpit.group.visible = false;
+    cockpit.setInside = (on) => {
+      if (!made && on) {
+        const b = assemble(spec, hollow, mats);
+        made = new Group();
+        made.add(b.near, ...b.doors.map((d) => d.group));
+        for (const m of meshesOf(made)) m.castShadow = false;
+        root.add(made);
+        bindDamage(made, u, Object.values(mats));
+      }
+      if (made) made.visible = on;
+      cockpit.group.visible = on;
+      lod.visible = !on;
+    };
+  }
 
   const u = createDamageUniforms();
   bindDamage(root, u, Object.values(mats));

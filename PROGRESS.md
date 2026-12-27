@@ -121,3 +121,11 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 - 2026-12-26: API uzilgandan keyin foydalanuvchi so'radi: ishni kichik bo'laklarga bo'lib, har bo'lakdan keyin commit qilish
 - Mening serverlarim: 4390 (vite preview), 4391 (vite dev, /studio.html — modellarni tekshirish sahifasi), 4392 (asl modellar). 4173 portda boshqa loyiha (cassa) ishlaydi, unga tegilmaydi
 - Sinov skriptlari: C:/Users/User/AppData/Local/Temp/claude/s/377746158063/scratchpad (two.mjs, shot.mjs, stress2.mjs, game-all.mjs, cycle.mjs, dmg.mjs; yangilari: studio.mjs <tag> <mashina> <burchaklar>, play.mjs <tag> <mashinalar> — telefon ulab haydaydi, ortho.mjs — metrli to'r bilan)
+
+## Ikkinchi tuzatish raundi (2026-12-27)
+- [x] Ta'mirlash: telefon tugmasi (pachoq bo'lsa chiqadi), telefon va noutbuk pauzasi, garaj; "Mashinani tiklash" ham ta'mirlaydi
+- [x] To'liq yuritma driftda kuchni orqaga o'tkazadi; [~] X6 og'ir va baland, drifti baribir qisqa
+- [x] Ovoz: Supra dino (Mark II, Chaser), tyuning BMW (G8x, F82), drift poyga mashinasi (Skyline). Faqat i8 to'liq sintez
+- [x] Tezlik: ikki kishilik ~60 FPS, yuqori grafika 47-60 FPS
+- [x] Kuzov yon ko'rinishi va oynalari har bazada alohida; Mark II, M5 E60, Huracan saloniga rul va asboblar
+- [!] Haqiqiy telefonda sinash va Ferrari modeli muallifini topish: bu yerdan qilib bo'lmaydi

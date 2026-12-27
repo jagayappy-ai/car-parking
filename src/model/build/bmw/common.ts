@@ -27,27 +27,38 @@ export interface BaseSize {
   bottom?: number;
   flares?: [Flare, Flare];
   gap?: number;
+  /** Yon devor xarakteri: keskin ikki qirra, yumshoq, mushakdor orqa, kvadratroq */
+  look?: 'sharp' | 'soft' | 'muscle' | 'square';
 }
+
+const SIDES: Record<NonNullable<BaseSize['look']>, { side: Curve; creases: number[] }> = {
+  sharp: { side: [[0, 0.065], [0.09, 0.022], [0.2, 0.02], [0.3, 0.034], [0.5, 0.014], [0.68, 0], [0.72, 0.004], [0.77, 0.024], [0.9, 0.036], [1, 0.055]], creases: [0.7, 0.21] },
+  soft: { side: [[0, 0.05], [0.12, 0.014], [0.36, 0.004], [0.6, 0], [0.66, 0.004], [0.82, 0.02], [1, 0.06]], creases: [0.63] },
+  muscle: { side: [[0, 0.07], [0.1, 0.026], [0.28, 0.03], [0.46, 0.022], [0.64, 0.002], [0.7, 0], [0.76, 0.012], [0.9, 0.03], [1, 0.05]], creases: [0.7] },
+  square: { side: [[0, 0.045], [0.12, 0.01], [0.4, 0.008], [0.74, 0], [0.77, 0.004], [0.81, 0.02], [1, 0.042]], creases: [0.765, 0.16] },
+};
 
 export function base(o: BaseSize, more: Partial<Shape> = {}): Shape {
   const { L, W, H, f, wb, r, nose, hood, cowl, belt, boot, cab } = o;
   const rr = f + wb, bot = o.bottom ?? 0.155, rw = o.roofW ?? W * 0.67;
   const [a, b, c, d] = cab;
+  const { side, creases } = SIDES[o.look ?? 'sharp'];
+  const haunch = o.look === 'muscle' ? 0.03 : 0;
   return {
     length: L,
     height: H,
     axles: [f, rr],
     radius: r,
-    half: [[0.4, W * 0.955], [f, W * 0.985], [a, W * 0.985], [(a + d) / 2, W], [rr, W * 0.995], [L - 0.36, W * 0.95]],
+    half: [[0.4, W * 0.955], [f, W * 0.985], [a, W * 0.985 - haunch * 0.4], [(a + d) / 2, W - haunch * 0.7], [rr, W * 0.995 + haunch * 0.5], [L - 0.36, W * 0.95]],
     nose: { deep: 0.4, n: 3.7, m: 2 },
     tail: { deep: 0.34, n: 3.8, m: 2 },
     bottom: [[0, bot], [f, bot + 0.01], [a, bot + 0.015], [rr - 0.4, bot + 0.015], [L - 0.5, bot + 0.04], [L, bot + 0.07]],
-    shoulder: [[0, nose - 0.01], [0.15, nose + 0.02], [f * 0.6, lerp(nose, hood, 0.62) - 0.02], [f, hood - 0.055], [a, cowl - 0.05], [(a + d) / 2, belt], [rr, belt + 0.03], [L - 0.35, boot - 0.045], [L, boot - 0.05]],
+    shoulder: [[0, nose - 0.01], [0.15, nose + 0.02], [f * 0.6, lerp(nose, hood, 0.62) - 0.02], [f, hood - 0.055], [a, cowl - 0.05], [(a + d) / 2, belt], [rr, belt + 0.03 + haunch * 0.7], [L - 0.35, boot - 0.045], [L, boot - 0.05]],
     deck: [[0, nose], [0.12, nose + 0.035], [f * 0.6, lerp(nose, hood, 0.72)], [f, hood], [a, cowl], [d, boot - 0.025], [L - 0.35, boot], [L - 0.1, boot + 0.004], [L, boot - 0.02]],
-    side: [[0, 0.06], [0.1, 0.02], [0.24, 0.012], [0.42, 0.014], [0.6, 0.004], [0.7, 0], [0.78, 0.012], [0.9, 0.032], [1, 0.055]],
+    side,
     front: [[bot, 0.06], [bot + 0.08, 0.012], [0.36, 0], [0.52, 0.004], [nose - 0.12, 0.018], [nose - 0.04, 0.035], [nose, 0.06]],
     rear: [[bot + 0.05, 0.1], [0.32, 0.03], [0.46, 0], [0.6, 0.006], [0.66, 0.03], [boot - 0.14, 0.05], [boot - 0.03, 0.012], [boot, 0.012]],
-    creases: [0.705],
+    creases,
     fillet: 0.09,
     flares: o.flares ?? [{ out: 0.05, ring: 0.3 }, { out: 0.065, ring: 0.33 }],
     arch: [r + (o.gap ?? 0.038), r + (o.gap ?? 0.038)],
@@ -82,6 +93,8 @@ export interface Dress {
   quarter?: number;
   noBoot?: boolean;
   noBadge?: boolean;
+  /** Orqa oyna burchagining oldinga qaytishi (Hofmeister burchagi) */
+  kink?: number;
   badge?: number;
   plate?: number | null;
   glassTop?: number;
@@ -104,7 +117,7 @@ export function dress(c: CarBody, o: Dress) {
   door(c, [[df, belt - 0.05], [df - 0.02, low + 0.27], [df + 0.01, low], [db - (o.four ? 0.02 : 0.14), low], [db - (o.four ? 0.01 : 0.03), low + 0.2], [db, belt - 0.2], [db - 0.01, belt], [db - 0.09, T], [cab.front[3] + 0.05, T], [A(0)[0] - 0.05, belt + 0.004]], [db - 0.18, hy]);
   if (o.four) door(c, [[db, low], [ax - 0.06, low], [ax - 0.02, low + 0.12], [ax + 0.1, low + 0.38], [ax + 0.2, belt - 0.08], [Q(0)[0] - 0.02, belt + 0.01], [Q(1)[0] + 0.02, T], [db - 0.075, T], [db + 0.005, belt]], [ax + 0.02, hy + 0.01]);
   const q = o.quarter ?? 0.12;
-  sideGlass(c, rounded([A(0, 0.08), A(0.45, 0.075), A(1, 0.06), [mid, topY(mid) - 0.046], Q(1, 0.02), Q(0.6, q * 0.75), Q(0.14, q), Q(-0.02, q + 0.05), [mid, belt + 0.02]], [0.02, 0.2, 0.08, 0.2, 0.12, 0.1, 0.03, 0.05, 0.2]), {
+  sideGlass(c, rounded([A(0, 0.08), A(0.45, 0.075), A(1, 0.06), [mid, topY(mid) - 0.046], Q(1, 0.02), Q(0.6, q * 0.75), Q(0.26, q), Q(-0.02, q + 0.05 + (o.kink ?? 0.1)), [mid, belt + 0.02]], [0.02, 0.2, 0.08, 0.2, 0.12, 0.1, 0.03, 0.05, 0.2]), {
     trim: o.trim, pillars: o.four ? [[db + 0.005, db - 0.07, 0.085], [ax + 0.17, ax + 0.1, 0.03]] : [[db + 0.005, db - 0.075, 0.08]],
   });
   windshield(c, { r1: o.glassTop });
@@ -121,6 +134,15 @@ export function dress(c: CarBody, o: Dress) {
   if (!o.noBadge) roundel(c.solo, [0, ty, c.at(c.total, ty).p[2] + 0.004], [0, 0.1, 1], 0.036);
   if (o.plate !== null) plate(c, o.plate ?? 0.53);
   if (o.roof) c.roofKind = o.roof;
+  // Mayda detallar: antenna "akula suzgichi", benzin qopqog'i, yon chiroqchalar, bamper qaytargichlari
+  if (!o.race && s.nose.n < 4.4) {
+    const d1 = cab.rear[2] - 0.12, y1 = c.roofAt(0, d1);
+    c.solo.loft('paint:off', [0, 1, 2, 3, 4].map((i): [number, number, number][] => { const t = i / 4, w = 0.026 * (1 - 0.55 * t), h = 0.052 * t ** 0.8; const z = c.z0 + d1 + t * 0.13; return [[-w, y1 - 0.012, z], [-w * 0.3, y1 - 0.008 + h, z], [w * 0.3, y1 - 0.008 + h, z], [w, y1 - 0.012, z]]; }), {}, 40);
+    const fd = s.axles[1] + 0.2, fy = belt - 0.115, r = 0.062;
+    c.ribbon(Array.from({ length: 20 }, (_, i): Pt => { const t = (i / 20) * Math.PI * 2, k = Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))) ** 0.55; return [c.sd(fd + (Math.cos(t) / k) * r), fy + (Math.sin(t) / k) * r]; }), 0.004, C.gap, { closed: true });
+    c.ribbon(c.side([[0.36, 0.52], [0.47, 0.525]]), 0.022, { color: '#c9731a', metal: 0.1, rough: 0.25 }, { lift: 0.004 });
+    c.ribbon(c.back([[0.62, 0.42], [0.8, 0.43]]), 0.022, { color: '#7d0f0c', metal: 0.1, rough: 0.2 }, { lift: 0.004 });
+  }
   cabinInside(c, { race: o.race, rear: !o.race, seat: o.seat });
 }
 

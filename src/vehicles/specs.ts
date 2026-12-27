@@ -161,7 +161,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'RWD', topSpeed: 305, cylinders: 10,
     length: 4.855, width: 1.846, height: 1.46, wheelbase: 2.898, axleZ: -1.572, track: 1.55, wheelRadius: 0.343, wheelWidth: 0.27,
     frontWeight: 0.52, comHeight: 0.5, cdA: 0.68, downforce: 0.25, grip: 1.12, springHz: 1.9, color: '#1f3a5f',
-    doors: [-0.165, 0.03, 0.215],
+    doors: [-0.165, 0.03, 0.215], cab: { eye: [-0.37, 1.12, 0.05], wheel: [-0.37, 0.87, -0.5] },
   },
   {
     id: 'm5f10', brand: 'BMW', model: 'M5 F10', name: 'BMW M5 F10', engine: 'S63 V8 4.4 biturbo', kind: 'car', style: 'sedan',
@@ -201,7 +201,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'RWD', topSpeed: 250, cylinders: 6,
     length: 4.69, width: 1.76, height: 1.32, wheelbase: 2.655, axleZ: -1.428, track: 1.48, wheelRadius: 0.313, wheelWidth: 0.26,
     frontWeight: 0.54, comHeight: 0.5, cdA: 0.66, downforce: 0.08, grip: 1.04, springHz: 1.75, color: '#1d2024',
-    doors: [-0.185, 0.02, 0.2], wing: [1.95, 0.945],
+    doors: [-0.185, 0.02, 0.2], cab: { eye: [0.36, 1.05, -0.25], wheel: [0.36, 0.84, -0.6] }, wing: [1.95, 0.945],
   },
   {
     id: 's13', brand: 'Nissan', model: '180SX S13', name: 'Nissan 180SX S13', engine: 'SR20DET R4 2.0 turbo', kind: 'car', style: 'coupe',
@@ -231,7 +231,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'AWD', topSpeed: 325, cylinders: 10,
     length: 4.549, width: 2.07, height: 1.1, wheelbase: 2.612, axleZ: -1.183, track: 1.81, wheelRadius: 0.33, wheelWidth: 0.325,
     frontWeight: 0.43, comHeight: 0.41, cdA: 0.68, downforce: 0.85, grip: 1.25, springHz: 2.3, color: '#c7a11b',
-    doors: [-0.16, 0.13], wing: [1.86, 0.86],
+    doors: [-0.16, 0.13], cab: { eye: [-0.36, 0.86, -0.36], wheel: [-0.36, 0.65, -0.9] }, wing: [1.86, 0.86],
   },
   {
     id: 'nexia', brand: 'Daewoo', model: 'Nexia 2', name: 'Daewoo Nexia 2', engine: 'R4 1.5 16V', kind: 'car', style: 'compact',
@@ -271,7 +271,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'RWD', topSpeed: 300, cylinders: 6,
     length: 4.6, width: 1.9, height: 1.2, wheelbase: 2.631, axleZ: -1.356, track: 1.57, wheelRadius: 0.349, wheelWidth: 0.36,
     frontWeight: 0.5, comHeight: 0.4, cdA: 0.78, downforce: 1.6, grip: 1.42, springHz: 2.6, color: '#1c2f8f',
-    doors: [-0.13, 0.1], wing: [1.74, 0.855],
+    doors: [-0.13, 0.1], cab: { eye: [0.36, 0.95, 0.1], wheel: [0.36, 0.7, -0.45] }, wing: [1.74, 0.855],
   },
 ];
 
@@ -358,7 +358,7 @@ export const defaultTuning = (spec: VehicleSpec): Tuning => ({
   gearbox: 'auto',
   gearing: 1,
   drive: spec.drive,
-  diff: spec.drive === 'AWD' ? 0.5 : 0.15,
+  diff: 0.15,
   assist: 0.6,
   exhaust: 'stock',
   smokeColor: '#d9dadb',

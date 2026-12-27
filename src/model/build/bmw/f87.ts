@@ -7,8 +7,8 @@ import type { V3 } from '../mesh';
 import { archKit, diffuserKit, frontKit, rearKit, sillKit, spoilerKit } from '../../kit';
 import { base, dress, led, rearEnd, tails } from './common';
 
-const F87 = base({ L: 4.47, W: 0.9, H: 1.41, f: 0.82, wb: 2.69, r: 0.335, nose: 0.76, hood: 0.92, cowl: 1.0, belt: 0.97, boot: 1.07, cab: [1.42, 2.06, 3.06, 3.82] });
-const G87 = base({ L: 4.58, W: 0.92, H: 1.4, f: 0.83, wb: 2.75, r: 0.345, nose: 0.77, hood: 0.92, cowl: 1.0, belt: 0.965, boot: 1.07, cab: [1.46, 2.1, 3.1, 3.88] });
+const F87 = base({ L: 4.47, W: 0.9, H: 1.41, f: 0.82, wb: 2.69, r: 0.335, nose: 0.76, hood: 0.92, cowl: 1.0, belt: 0.97, boot: 1.07, cab: [1.4, 1.98, 3.2, 3.8], look: 'muscle' });
+const G87 = base({ L: 4.58, W: 0.92, H: 1.4, f: 0.83, wb: 2.75, r: 0.345, nose: 0.77, hood: 0.92, cowl: 1.0, belt: 0.965, boot: 1.07, cab: [1.44, 2.0, 3.28, 3.86], look: 'square' });
 
 const small = (c: CarBody, o: Parameters<typeof kidney>[2] = {}) =>
   kidney(c, rounded([[0.026, 0.535], [0.2, 0.53], [0.255, 0.59], [0.26, 0.69], [0.22, 0.715], [0.026, 0.72]], [0.015, 0.04, 0.03, 0.03, 0.02, 0.015]), { double: true, slats: 0.034, frame: C.gloss, slatLook: C.black, r: 0.01, ...o });
@@ -86,7 +86,7 @@ export const m2g87: CarPlan = {
     lamp(c, rounded([[0.4, 0.61], [0.8, 0.6], [0.88, 0.65], [0.86, 0.7], [0.42, 0.715]], 0.022), [{ type: 'beam', u: 0.6, y: 0.657, r: 0.034, inset: 0.034 }, { type: 'ring', u: 0.6, y: 0.657, r: 0.04, inset: 0.022 }, { type: 'tube', path: [[0.68, 0.66], [0.84, 0.665]], w: 0.004, inset: 0.02 }], { floor: C.hole });
     intake(c, rounded([[-0.02, 0.21], [0.34, 0.21], [0.36, 0.39], [-0.02, 0.39]], [0, 0.02, 0.02, 0]), { depth: 0.12, slats: 0.06, slatAngle: 0 });
     intake(c, rounded([[0.46, 0.21], [0.86, 0.21], [0.88, 0.45], [0.5, 0.45]], 0.02), { depth: 0.11, slats: 0.13, slatAngle: 90 });
-    dress(c, { pillar: 2.78, trim: C.gloss, roof: 'carbon', mirror: { kind: 'plain', look: C.gloss } });
+    dress(c, { pillar: 2.8, kink: 0.2, quarter: 0.18, trim: C.gloss, roof: 'carbon', mirror: { kind: 'plain', look: C.gloss } });
     // Orqa arka oldida vertikal qora teshik
     intake(c, c.side(rounded([[2.86, 0.32], [2.97, 0.32], [3.04, 0.56], [3.08, 0.8], [2.98, 0.8], [2.9, 0.58]], 0.02)), { depth: 0.08 });
     tails(c, [0.38, 0.98], [0.76, 0.9], 'bars');

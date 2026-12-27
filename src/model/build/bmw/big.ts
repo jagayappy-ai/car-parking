@@ -6,7 +6,7 @@ import { add, lerp, type V3 } from '../mesh';
 import { archKit, diffuserKit, frontKit, rearKit, sillKit, spoilerKit, wing } from '../../kit';
 import { base, dress, led, rearEnd, tails } from './common';
 
-const G90 = base({ L: 5.1, W: 0.95, H: 1.5, f: 0.89, wb: 3.01, r: 0.365, nose: 0.82, hood: 0.99, cowl: 1.07, belt: 1.03, boot: 1.13, cab: [1.52, 2.2, 3.66, 4.46], flares: [{ out: 0.045, ring: 0.34 }, { out: 0.065, ring: 0.36 }] });
+const G90 = base({ L: 5.1, W: 0.95, H: 1.5, f: 0.89, wb: 3.01, r: 0.365, nose: 0.82, hood: 0.99, cowl: 1.07, belt: 1.03, boot: 1.13, cab: [1.48, 2.1, 3.84, 4.4], look: 'square', flares: [{ out: 0.045, ring: 0.34 }, { out: 0.065, ring: 0.36 }] });
 export const m5g90: CarPlan = {
   shape: G90, track: [1.72, 1.74], tire: [0.285, 0.305], rimScale: 0.75,
   wheel: { style: 'blade', depth: 0.3 }, rim: { color: '#6d7176', metalness: 0.9, roughness: 0.28 },
