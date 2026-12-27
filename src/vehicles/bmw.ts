@@ -35,4 +35,32 @@ export const BMW: VehicleSpec[] = [
     length: 4.49, width: 1.87, height: 1.37, wheelbase: 2.73, axleZ: -1.445, track: 1.56, wheelRadius: 0.333,
     frontWeight: 0.51, cdA: 0.66, downforce: 0.2, grip: 1.14, springHz: 2.0, color: '#13265a', paint: 'metallic', wing: true, doors: [-0.17, 0.1],
   }),
+  car({
+    id: 'm4gt3', model: 'M4 GT3', engine: 'P58 R6 3.0 biturbo, poyga', style: 'coupe', mass: 1290, power: 590, turbo: true, idle: 1300, redline: 7200,
+    gears: [2.8, 2.05, 1.6, 1.3, 1.09, 0.93], final: 3.6, shiftTime: 0.05, drive: 'RWD', topSpeed: 285, cylinders: 6,
+    length: 5.02, width: 2.04, height: 1.25, wheelbase: 2.92, axleZ: -1.53, track: 1.77, wheelRadius: 0.345,
+    frontWeight: 0.5, cdA: 0.86, downforce: 2.0, grip: 1.45, springHz: 2.9, color: '#26282b', paint: 'carbon', wing: true, doors: [-0.17, 0.1],
+    factory: { headColor: '#e02a1c', camber: -2.5, caliper: '#17181a' },
+  }),
+  car({
+    id: 'm4g82chrome', model: 'M4 G82 Chrome', engine: 'S58 R6 3.0 biturbo, tyuning', style: 'coupe', mass: 1690, power: 650, turbo: true, idle: 800, redline: 7200,
+    gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.15, shiftTime: 0.09, drive: 'RWD', topSpeed: 310, cylinders: 6,
+    length: 4.79, width: 1.95, height: 1.39, wheelbase: 2.86, axleZ: -1.535, track: 1.77, wheelRadius: 0.35,
+    frontWeight: 0.53, cdA: 0.74, downforce: 0.8, grip: 1.24, springHz: 2.3, color: '#c9cdd1', paint: 'chrome', wing: true, doors: [-0.17, 0.1],
+    factory: { hood: 'c', camber: -2, headColor: '#6d7684', rideHeight: -1 },
+  }),
+  car({
+    id: 'm4g82', model: 'M4 G82', engine: 'S58 R6 3.0 biturbo', style: 'coupe', mass: 1700, power: 530, turbo: true, idle: 750, redline: 7200,
+    gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.15, shiftTime: 0.1, drive: 'RWD', topSpeed: 290, cylinders: 6,
+    length: 4.79, width: 1.93, height: 1.39, wheelbase: 2.86, axleZ: -1.535, track: 1.7, wheelRadius: 0.35,
+    frontWeight: 0.53, cdA: 0.72, downforce: 0.5, grip: 1.2, springHz: 2.1, color: '#8fae8c', paint: 'satin', wing: true, doors: [-0.17, 0.1],
+    factory: { caliper: '#c58a12' },
+  }),
+  car({
+    id: 'm3g80', model: 'M3 G80', engine: 'S58 R6 3.0 biturbo', style: 'sedan', mass: 1730, power: 510, turbo: true, idle: 750, redline: 7200,
+    gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.15, shiftTime: 0.1, drive: 'RWD', topSpeed: 290, cylinders: 6,
+    length: 4.79, width: 1.94, height: 1.43, wheelbase: 2.86, axleZ: -1.535, track: 1.71, wheelRadius: 0.35,
+    frontWeight: 0.53, cdA: 0.74, downforce: 0.45, grip: 1.2, springHz: 2.1, color: '#a7abb0', paint: 'metallic', wing: true, doors: [-0.17, 0.03, 0.2],
+    factory: { headColor: '#ff8a2a', caliper: '#c23b2c' },
+  }),
 ];

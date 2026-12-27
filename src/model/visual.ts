@@ -853,7 +853,8 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
       if (changed(t, 'tint')) applyTint(mats.glass, t.tint);
       if (changed(t, 'headColor')) {
         mats.head.emissive.set(t.headColor);
-        mats.head.color.set('#ffffff').lerp(mats.head.emissive, 0.35);
+        mats.head.color.set('#ffffff').lerp(mats.head.emissive, t.headColor === '#f1f5ff' ? 0.35 : 0.92);
+        mats.head.emissiveIntensity = t.headColor === '#f1f5ff' ? 0.9 : 1.5;
       }
       if (changed(t, 'caliper')) mats.caliper.color.set(t.caliper);
       if (changed(t, 'rimColor')) {

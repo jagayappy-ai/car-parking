@@ -612,6 +612,7 @@ export class CarBody {
     return i < 0 ? this.b : this.doorB(i);
   }
 
+  roofKind = 'paint:top';
   glasses: { soup: Soup; kind: string }[] = [];
   glass(r: Region, kind = 'glass') {
     this.glasses.push({ soup: r.soup, kind });
@@ -631,7 +632,7 @@ export class CarBody {
     this.place(this.shell, 'paint:side');
     this.place(this.cabin, 'paint:side');
     this.b.soup('paint:top', this.deckSoup);
-    this.b.soup('paint:top', this.roof);
+    this.b.soup(this.roofKind, this.roof);
     for (const g of this.glasses) this.place(g.soup, g.kind);
     // Eshikning ichki tomoni
     this.doorPolys.forEach((poly, i) => {
