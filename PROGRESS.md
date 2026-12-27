@@ -115,7 +115,7 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 - [x] PROMPT.md boshidan qayta o'qildi
 
 ## 10. GitHub va Vercel
-- [x] Push (force emas)  - [ ] Deploy  - [ ] Ochilgan sayt tekshirildi  - [ ] Yakuniy hisobot va ovoz jadvali
+- [x] Push (force emas)  - [x] Deploy  - [x] Ochilgan sayt tekshirildi  - [x] Yakuniy hisobot va ovoz jadvali
 
 ## Qarorlar va eslatmalar
 - 2026-12-26: API uzilgandan keyin foydalanuvchi so'radi: ishni kichik bo'laklarga bo'lib, har bo'lakdan keyin commit qilish
