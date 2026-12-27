@@ -23,7 +23,7 @@ import {
 import { ROOM } from './room';
 
 const load = (name: string, srgb: boolean) => {
-  const t = new TextureLoader().load(`/tex/garage/${name}.jpg`);
+  const t = new TextureLoader().load(`/tex/garage/${name}.webp`);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.anisotropy = 8;
   if (srgb) t.colorSpace = SRGBColorSpace;

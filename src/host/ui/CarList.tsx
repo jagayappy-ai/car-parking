@@ -29,7 +29,7 @@ function Card({ spec, on, onPick }: { spec: VehicleSpec; on: boolean; onPick: ()
         </span>
         <b className="badge">{stats.cls}</b>
       </span>
-      <img src={cardImage(spec.id)} alt={spec.name} loading="lazy" decoding="async" draggable={false} />
+      <img fetchPriority="high" src={cardImage(spec.id)} alt={spec.name} loading="lazy" decoding="async" draggable={false} />
       <span className="card-foot">
         <span className="card-engine">{spec.engine}</span>
         <span>

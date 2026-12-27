@@ -167,7 +167,7 @@ function loadTextures() {
   const loader = new TextureLoader();
   let pending = 6;
   const load = (file: string, srgb: boolean) => {
-    const t = loader.load(`/tex/${file}.jpg`, () => {
+    const t = loader.load(`/tex/${file}.webp`, () => {
       if (--pending === 0) texReady.value = 1;
     });
     t.wrapS = t.wrapT = RepeatWrapping;

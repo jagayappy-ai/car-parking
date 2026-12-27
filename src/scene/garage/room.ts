@@ -30,7 +30,7 @@ export const ROOM = { W: 8, D: 7.6, H: 4.5 };
 
 const loader = new TextureLoader();
 const tex = (name: string, srgb: boolean, u: number, v: number) => {
-  const t = loader.load(`/tex/garage/${name}.jpg`);
+  const t = loader.load(`/tex/garage/${name}.webp`);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.repeat.set(u, v);
   t.anisotropy = 8;
