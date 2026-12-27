@@ -6,7 +6,8 @@ import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { ACESFilmicToneMapping, HalfFloatType, ShaderMaterial, Vector2, WebGLRenderTarget, type Camera, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { viewFollowers } from './views';
+import { telemetries } from '../game/telemetry';
+import { sharedShadow, viewFollowers } from './views';
 
 interface Props {
   /** Ikki kamera berilsa ekran chap va o'ngga bo'linadi */
@@ -63,6 +64,11 @@ export function Screen({ cameras, samples = 4, direct = false, vignette = 0.32, 
       const w = direct ? size.width : px.x;
       const h = direct ? size.height : px.y;
       const half = Math.floor(w / 2);
+      const [a, b] = [telemetries[0].position, telemetries[1].position];
+      sharedShadow.on = !sharedShadow.off && a.distanceTo(b) < 24;
+      sharedShadow.x = (a.x + b.x) / 2;
+      sharedShadow.y = (a.y + b.y) / 2;
+      sharedShadow.z = (a.z + b.z) / 2;
       cameras.forEach((cam, i) => {
         const x = i * half;
         const width = i ? w - half : half;
@@ -80,8 +86,10 @@ export function Screen({ cameras, samples = 4, direct = false, vignette = 0.32, 
         cam.updateProjectionMatrix();
         cam.updateMatrixWorld();
         viewFollowers.forEach((follow) => follow(cam));
+        gl.shadowMap.autoUpdate = !(sharedShadow.on && i > 0);
         gl.render(scene, cam);
       });
+      gl.shadowMap.autoUpdate = true;
       if (direct) {
         gl.setScissorTest(false);
         gl.setViewport(0, 0, w, h);
@@ -90,7 +98,10 @@ export function Screen({ cameras, samples = 4, direct = false, vignette = 0.32, 
         target.scissor.set(0, 0, w, h);
         target.scissorTest = false;
       }
-    } else gl.render(scene, camera);
+    } else {
+      sharedShadow.on = false;
+      gl.render(scene, camera);
+    }
     if (!direct) {
       gl.setRenderTarget(null);
       const m = quad.material as ShaderMaterial;

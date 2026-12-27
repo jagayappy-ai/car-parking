@@ -87,6 +87,8 @@ export default function GameScene() {
     return () => useGame.setState({ ready: false });
   }, [ready]);
   const [scale, setScale] = useState(1);
+  // Kadr tezligi yetmasa avval eng og'ir effekt (AO) o'chadi, keyin tiniqlik biroz pasayadi
+  const [rich, setRich] = useState(true);
   const q = QUALITY[quality];
   groundQuality.value = quality === 'low' ? 0 : 1;
   useEffect(() => () => fx.dispose(), [fx]);
@@ -100,7 +102,7 @@ export default function GameScene() {
       camera={{ fov: 56, near: 0.3, far: 900, position: [SPAWN.x, y + 3, SPAWN.z + 7] }}
       gl={{ antialias: quality === 'low', powerPreference: 'high-performance' }}
     >
-      <PerformanceMonitor bounds={() => [50, 60]} onDecline={() => setScale((s) => Math.max(0.65, s - 0.15))} />
+      <PerformanceMonitor bounds={() => [50, 60]} flipflops={4} onDecline={() => (quality === 'high' && rich ? setRich(false) : setScale((s) => Math.max(0.65, s - 0.15)))} />
       <Suspense fallback={null}>
         <Atmosphere shadowSize={q.shadow} fogFar={q.radius * CHUNK + 30} />
         <Physics timeStep={1 / 60} paused={paused} updatePriority={-50}>
@@ -119,7 +121,7 @@ export default function GameScene() {
         <Rain count={q.rain} />
         <CameraRig target={target} spec={spec} camera={two ? cams[0] : undefined} />
         {two && <CameraRig target={target2} spec={spec2} player={1} camera={cams[1]} />}
-        {quality === 'high' && !two && ready ? <Effects quality={quality} /> : <Screen cameras={two ? cams : undefined} direct={quality === 'low'} samples={two ? 2 : 4} hold={hold} />}
+        {quality === 'high' && !two && ready ? <Effects quality={quality} rich={rich} /> : <Screen cameras={two ? cams : undefined} direct={quality === 'low'} samples={two ? 2 : 4} hold={hold} />}
         <Warm onReady={onWorld} />
       </Suspense>
     </Canvas>

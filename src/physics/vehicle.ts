@@ -480,7 +480,7 @@ export class VehiclePhysics {
       // Ataylab drift: rul keskin burilib, gaz to'liq bosilsa orqa yuritmada dum chiqadi.
       const flick = clamp((Math.abs(input.steer) - 0.55) / 0.4, 0, 1);
       if (!w.front && !bike && w.drive > 0 && this.throttle > 0.6 && this.speed > 25 && this.forwardSpeed > 0) {
-        latScale *= 1 - flick * (set.split > 0 ? 0.14 : 0.3) * (1 + 0.2 * set.diff);
+        latScale *= 1 - flick * (set.split >= 1 ? 0.14 : 0.3) * (1 + 0.2 * set.diff);
       }
       // Orqa yuritmada gaz bosib turilsa drift saqlanadi.
       if (!w.front && drive > 0 && this.throttle > 0.5 && Math.abs(this.slipAngle) > 0.2) latScale *= 0.86 - 0.14 * clamp(this.s.assist, 0, 1);

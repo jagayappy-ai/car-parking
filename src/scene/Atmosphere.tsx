@@ -22,7 +22,7 @@ import { stepWeather, weather, wetUniform } from '../world/weather';
 import { SKY, SUN_AZIMUTH, envFor, sky, stepSky } from '../world/sky';
 import { useSettings } from '../state/settings';
 import { props } from '../world/props';
-import { viewFollowers } from './views';
+import { sharedShadow, viewFollowers } from './views';
 
 export const HORIZON = SKY.day.horizon;
 
@@ -248,9 +248,9 @@ export function Atmosphere({ shadowSize, fogFar }: { shadowSize: number; fogFar:
       sunDirection(sky.elevation, dir);
       // Soya xaritasi texel to'riga "yopishadi" — soya chetlari titramaydi.
       const texel = 64 / shadowSize;
-      const x = Math.round(cam.position.x / texel) * texel;
-      const z = Math.round(cam.position.z / texel) * texel;
-      const y = cam.position.y - 2;
+      const x = Math.round((sharedShadow.on ? sharedShadow.x : cam.position.x) / texel) * texel;
+      const z = Math.round((sharedShadow.on ? sharedShadow.z : cam.position.z) / texel) * texel;
+      const y = sharedShadow.on ? sharedShadow.y : cam.position.y - 2;
       light.target.position.set(x, y, z);
       light.position.set(x + dir.x * 80, y + dir.y * 80, z + dir.z * 80);
     },

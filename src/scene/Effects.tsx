@@ -34,7 +34,7 @@ class SpeedBlur extends Effect {
         vec2 d = uv - centre;
         float k = strength * smoothstep(0.16, 0.72, length(d)) * 0.075;
         vec3 c = inputColor.rgb;
-        for (int i = 1; i < 8; i++) c += texture2D(inputBuffer, centre + d * (1.0 - k * float(i) / 7.0)).rgb;
+        for (int i = 1; i < 8; i++) c += textureLod(inputBuffer, centre + d * (1.0 - k * float(i) / 7.0), 0.0).rgb;
         outputColor = vec4(c / 8.0, inputColor.a);
       }`,
       { attributes: EffectAttribute.CONVOLUTION, uniforms: new Map([['strength', new Uniform(0)]]) },
@@ -42,7 +42,7 @@ class SpeedBlur extends Effect {
   }
 }
 
-export function Effects({ quality }: { quality: Quality }) {
+export function Effects({ quality, rich = true }: { quality: Quality; rich?: boolean }) {
   const blur = useMemo(() => new SpeedBlur(), []);
   useFrame(() => {
     const { paused, camera } = useGame.getState();
@@ -53,7 +53,7 @@ export function Effects({ quality }: { quality: Quality }) {
   const high = quality === 'high';
   return (
     <EffectComposer multisampling={0}>
-      {high ? <N8AO ref={cheapAO} quality="performance" aoRadius={1.4} intensity={2.2} distanceFalloff={1} halfRes /> : <></>}
+      {high && rich ? <N8AO ref={cheapAO} quality="performance" aoRadius={1.4} intensity={2.2} distanceFalloff={1} halfRes /> : <></>}
       {high ? <Bloom mipmapBlur levels={6} intensity={0.35} luminanceThreshold={1.05} luminanceSmoothing={0.2} /> : <></>}
       {high ? <primitive object={blur} /> : <></>}
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />

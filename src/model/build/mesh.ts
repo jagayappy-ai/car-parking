@@ -36,6 +36,40 @@ interface Bucket {
 
 const paintColor = new Color();
 
+/** Bir xil butun sonli qatorlarga bitta raqam beradi (matnli kalitlardan ancha tez) */
+class Index {
+  private table: Int32Array;
+  private keys: Int32Array;
+  private mask: number;
+  private readonly width: number;
+  count = 0;
+  constructor(max: number, width: number) {
+    let size = 16;
+    while (size < max * 2) size *= 2;
+    this.table = new Int32Array(size).fill(-1);
+    this.keys = new Int32Array(max * width);
+    this.mask = size - 1;
+    this.width = width;
+  }
+  add(k: ArrayLike<number>): number {
+    const w = this.width;
+    let h = 17;
+    for (let i = 0; i < w; i++) h = Math.imul(h ^ k[i], 0x5bd1e995) ^ (h >>> 13);
+    let at = (h ^ (h >>> 15)) & this.mask;
+    for (;;) {
+      const id = this.table[at];
+      if (id < 0) break;
+      let same = true;
+      for (let i = 0; i < w && same; i++) same = this.keys[id * w + i] === k[i];
+      if (same) return id;
+      at = (at + 1) & this.mask;
+    }
+    for (let i = 0; i < w; i++) this.keys[this.count * w + i] = k[i];
+    this.table[at] = this.count;
+    return this.count++;
+  }
+}
+
 export class Builder {
   readonly buckets = new Map<string, Bucket>();
 
@@ -46,9 +80,10 @@ export class Builder {
     if (!b) this.buckets.set(kind, (b = { pos: [], nor: [], col: [], mr: [] }));
     const n = p.length / 9;
     const face = new Float64Array(n * 3);
-    const at = new Map<string, number[]>();
-    const keyOf = (i: number) => `${Math.round(p[i] * 5000)},${Math.round(p[i + 1] * 5000)},${Math.round(p[i + 2] * 5000)}`;
-    const keys: string[] = [];
+    const ids = new Index(n * 3, 3);
+    const at: number[][] = [];
+    const keys = new Int32Array(n * 3);
+    const cell = new Int32Array(3);
     const live: number[] = [];
     for (let t = 0; t < n; t++) {
       const o = t * 9;
@@ -61,10 +96,9 @@ export class Builder {
       if (Math.hypot(x, y, z) < 1e-11) continue;
       live.push(t);
       for (let c = 0; c < 3; c++) {
-        const k = (keys[t * 3 + c] = keyOf(o + c * 3));
-        const list = at.get(k);
-        if (list) list.push(t);
-        else at.set(k, [t]);
+        for (let q = 0; q < 3; q++) cell[q] = Math.round(p[o + c * 3 + q] * 5000);
+        const k = (keys[t * 3 + c] = ids.add(cell));
+        (at[k] ??= []).push(t);
       }
     }
     const limit = Math.cos((crease * Math.PI) / 180);
@@ -74,7 +108,7 @@ export class Builder {
       const fl = Math.hypot(fx, fy, fz);
       for (let c = 0; c < 3; c++) {
         let nx = 0, ny = 0, nz = 0;
-        for (const u of at.get(keys[t * 3 + c])!) {
+        for (const u of at[keys[t * 3 + c]]) {
           const gx = face[u * 3], gy = face[u * 3 + 1], gz = face[u * 3 + 2];
           if ((gx * fx + gy * fy + gz * fz) / (fl * Math.hypot(gx, gy, gz)) >= limit) {
             nx += gx;
@@ -225,15 +259,35 @@ export class Builder {
     for (const [kind, b] of this.buckets) {
       if (!b.pos.length) continue;
       const geo = new BufferGeometry();
-      geo.setAttribute('position', new BufferAttribute(new Float32Array(b.pos), 3));
-      geo.setAttribute('normal', new BufferAttribute(new Float32Array(b.nor), 3));
-      if (kind === 'plain') {
-        geo.setAttribute('color', new BufferAttribute(new Float32Array(b.col), 3));
-        geo.setAttribute('_mr', new BufferAttribute(new Float32Array(b.mr), 4));
+      // Umumiy uchlar birlashtiriladi: videokarta har uchni bir marta hisoblaydi
+      const plain = kind === 'plain';
+      const n = b.pos.length / 3;
+      const ids = new Index(n, plain ? 10 : 6);
+      const row = new Int32Array(plain ? 10 : 6);
+      const index = new Uint32Array(n);
+      const first: number[] = [];
+      for (let i = 0; i < n; i++) {
+        for (let c = 0; c < 3; c++) {
+          row[c] = Math.round(b.pos[i * 3 + c] * 50000);
+          row[c + 3] = Math.round(b.nor[i * 3 + c] * 400);
+          if (plain) row[c + 6] = Math.round(b.col[i * 3 + c] * 1000);
+        }
+        if (plain) row[9] = Math.round(b.mr[i * 4] * 100) * 1000 + Math.round(b.mr[i * 4 + 1] * 100);
+        const id = ids.add(row);
+        if (id === first.length) first.push(i);
+        index[i] = id;
       }
+      const pick = (src: number[], size: number) => { const a = new Float32Array(first.length * size); first.forEach((v, i) => { for (let c = 0; c < size; c++) a[i * size + c] = src[v * size + c]; }); return new BufferAttribute(a, size); };
+      geo.setAttribute('position', pick(b.pos, 3));
+      geo.setAttribute('normal', pick(b.nor, 3));
+      if (plain) {
+        geo.setAttribute('color', pick(b.col, 3));
+        geo.setAttribute('_mr', pick(b.mr, 4));
+      }
+      geo.setIndex(new BufferAttribute(first.length < 65536 ? Uint16Array.from(index) : index, 1));
       // 'paint:side' va 'paint:top': bo'yoq bitta, nakleyka qaysi tomondan tushishi aniq belgilanadi
       const [name, face] = kind.split(':');
-      if (face) geo.setAttribute('_face', new BufferAttribute(new Float32Array(b.pos.length / 3).fill(face === 'top' ? 2 : face === 'off' ? 3 : 1), 1));
+      if (face) geo.setAttribute('_face', new BufferAttribute(new Float32Array(first.length).fill(face === 'top' ? 2 : face === 'off' ? 3 : 1), 1));
       const mesh = new Mesh(geo, mats[name] ?? mats.plain);
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
