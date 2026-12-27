@@ -5,6 +5,7 @@ import { useSettings } from '../state/settings';
 import { vehicleById } from '../vehicles/specs';
 import { telemetries } from '../game/telemetry';
 import { audio, audios } from '../game/audio';
+import { isDamaged } from '../model/patch';
 import { hostSend, isDirect, pultInputs, setCommandHandler, useLink } from './net';
 import { Garage } from './ui/Garage';
 import { Lobby } from './ui/Lobby';
@@ -32,6 +33,7 @@ function sendState() {
         exhaust: s.tunings[id].exhaust,
         power: s.tunings[id].power,
         doors: p ? g.doors2 : g.doors,
+        damaged: isDamaged(s.damage[id]),
         top: s.tunings[id].topSpeed,
       },
       p,
@@ -51,13 +53,18 @@ export default function HostPage() {
         g.toggleDoors(undefined, p);
         return;
       }
+      const s = useSettings.getState();
+      if (c === 'repair') {
+        s.repair(p ? s.car2 : s.car);
+        return;
+      }
       if (g.phase !== 'drive') return;
       if (c === 'camera') g.nextCamera(p);
       else if (c === 'pause') g.setPaused(!g.paused);
       else if (c === 'reset') g.requestReset(p);
       else if (c === 'garage' && p === 0) g.setPhase('garage');
     });
-    const unsubscribe = [useGame.subscribe(sendState), useLink.subscribe(sendState)];
+    const unsubscribe = [useGame.subscribe(sendState), useLink.subscribe(sendState), useSettings.subscribe(sendState)];
     const state = setInterval(sendState, 1000);
     // Har kadrda telefonga holat (zaxira kanalda 20 Hz)
     let frame = 0;

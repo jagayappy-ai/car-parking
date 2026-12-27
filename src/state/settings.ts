@@ -34,7 +34,8 @@ interface Settings {
   setVolume: (volume: number) => void;
   setDamage: (car: CarId, damage: DamageState) => void;
   setBest: (best: number) => void;
-  repair: () => void;
+  /** Pachoq, yoriq va singan chiroqlarni tuzatadi (berilmasa — tanlangan mashina) */
+  repair: (car?: CarId) => void;
 }
 
 const defaults = () => Object.fromEntries(VEHICLES.map((v) => [v.id, defaultTuning(v)])) as Record<CarId, Tuning>;
@@ -102,7 +103,7 @@ export const useSettings = create<Settings>()(
       setVolume: (volume) => set({ volume }),
       setDamage: (car, damage) => set((s) => ({ damage: { ...s.damage, [car]: damage } })),
       setBest: (best) => set({ best }),
-      repair: () => set((s) => ({ damage: { ...s.damage, [s.car]: emptyDamage() } })),
+      repair: (car) => set((s) => ({ damage: { ...s.damage, [car ?? s.car]: emptyDamage() } })),
     }),
     {
       name: 'drift-sozlamalar',

@@ -259,6 +259,7 @@ input[type='range']::-moz-range-thumb { width: 0.85rem; height: 1.5rem; border: 
 .pult header button { height: 34px; padding: 0 12px; background: var(--raise); font-weight: 600; font-size: 13px; transform: skewX(-10deg); white-space: nowrap; }
 .pult header button > span { display: inline-block; transform: skewX(10deg); }
 .pult header .horn { min-width: 84px; background: var(--text); color: var(--ink); }
+.pult header .fix { background: var(--accent); color: var(--ink); }
 .pult header button:active { background: var(--accent); color: var(--ink); }
 .who { margin-right: auto; font-family: var(--head); font-weight: 800; font-size: 18px; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dot { width: 9px; height: 17px; background: var(--muted); flex: none; transform: skewX(-12deg); }

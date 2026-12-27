@@ -13,7 +13,7 @@ import { chassisShape, createPhysics, setMass, type DriveInput } from '../physic
 import type { Tuning, VehicleSpec } from '../vehicles/specs';
 import { useVisual } from '../model/useVisual';
 import { fitSpec, type Visual } from '../model/visual';
-import { addDent, syncDamage, type DamageState } from '../model/patch';
+import { addDent, isDamaged, syncDamage, type DamageState } from '../model/patch';
 import { SPAWN, heightAt, surfaceAt } from '../world/terrain';
 import { zoneAt } from '../world/arena';
 import { weather } from '../world/weather';
@@ -107,7 +107,22 @@ function VehicleBody({ spec, tune, target, fx, beam, onReady, player = 0, visual
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [physics]);
 
+  // Ta'mirlash (telefon, pauza yoki garajdan): haydab turgan mashina ham darhol tuzaladi
+  useEffect(
+    () =>
+      useSettings.subscribe((s) => {
+        const now = s.damage[spec.id];
+        if (isDamaged(now) || !isDamaged(damage.current)) return;
+        damage.current = now;
+        syncDamage(now, visual.u);
+        syncBeam();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spec, visual],
+  );
+
   const reset = () => {
+    useSettings.getState().repair(spec.id);
     const b = body.current!;
     const t = b.translation();
     const r = b.rotation();

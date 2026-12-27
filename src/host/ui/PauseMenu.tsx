@@ -1,4 +1,6 @@
 import { useGame } from '../../state/game';
+import { isDamaged } from '../../model/patch';
+import { useSettings } from '../../state/settings';
 import { useLink } from '../net';
 import { PairCode } from './PairCode';
 import { WorldSettings } from './SettingsPanel';
@@ -7,6 +9,8 @@ export function PauseMenu() {
   const { paused, setPaused, requestReset, setPhase } = useGame();
   const linked = useLink((s) => s.linked);
   const linked2 = useLink((s) => s.linked2);
+  const { car, car2, damage, repair } = useSettings();
+  const broken = isDamaged(damage[car]) || (linked2 && isDamaged(damage[car2]));
   if (!paused) return null;
 
   return (
@@ -18,6 +22,11 @@ export function PauseMenu() {
           {linked && (
             <button className="cut" onClick={() => setPaused(false)}>
               Davom etish
+            </button>
+          )}
+          {broken && (
+            <button className="cut ghost" onClick={() => { repair(car); if (linked2) repair(car2); }}>
+              Ta’mirlash
             </button>
           )}
           <button className="cut ghost" onClick={() => requestReset(0)}>

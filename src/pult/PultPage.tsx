@@ -158,6 +158,7 @@ function Drive({ code, player }: { code: string; player: number }) {
         </button>
         <button onClick={() => command('door')}><span>Eshik</span></button>
         <button onClick={() => command('camera')}><span>Kamera</span></button>
+        {host?.damaged && <button className="fix" onClick={() => command('repair')}><span>Ta’mirlash</span></button>}
         <button onClick={toggleSound}><span>{sound ? 'Ovoz bor' : 'Ovozsiz'}</span></button>
         <button onClick={() => (tilt.current.zero = tilt.current.angle)}><span>To‘g‘rilash</span></button>
         <button onClick={() => command('pause')}><span>Pauza</span></button>
@@ -219,6 +220,7 @@ function Drive({ code, player }: { code: string; player: number }) {
         <div className="notice">
           <b>Pauza</b>
           <button className="cut" onClick={() => command('pause')}>Davom etish</button>
+          {host.damaged && <button className="cut ghost" onClick={() => command('repair')}>Ta’mirlash</button>}
           <button className="cut ghost" onClick={() => command('reset')}>Mashinani tiklash</button>
           <button className="cut ghost" onClick={() => command('garage')}>Garajga qaytish</button>
         </div>

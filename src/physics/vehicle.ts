@@ -415,7 +415,10 @@ export class VehiclePhysics {
         a.wantF = a.driveF = engineForce * a.drive;
         continue;
       }
-      const T = engineForce * (a.drive + b2.drive);
+      // To'liq yuritma: sirpanish boshlangach (yoki qo'l tormozida) kuch orqa o'qqa o'tadi, old g'ildiraklar rulga qoladi
+      const slide = set.split > 0 && set.split < 1 ? clamp((Math.abs(this.slipAngle) - 0.06) / 0.14 + (input.hand ? 1 : 0), 0, 1) * clamp(set.assist / 0.6, 0, 1) : 0;
+      const share = a.front ? 1 - 0.88 * slide : 1 + (0.88 * slide * set.split) / (1 - set.split);
+      const T = engineForce * (a.drive + b2.drive) * share;
       const sign = Math.sign(T) || 1;
       const half = Math.abs(T) / 2;
       const capA = a.grounded ? a.fDrive * 0.93 : 0;
