@@ -1,5 +1,5 @@
 /** Katalog, o'yin sahifasi va o'yin ekrani (noutbuk tomoni). */
-import { QRCodeSVG } from 'qrcode.react';
+import { type CSSProperties, QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import './hub.css';
@@ -81,7 +81,7 @@ export function Volumes() {
       {([['music', 'Musiqa'], ['sfx', 'Ovoz']] as const).map(([k, label]) => (
         <label key={k}>
           {label}
-          <input type="range" min={0} max={100} value={Math.round(v[k] * 100)} onChange={(e) => useVolume.setState({ [k]: +e.target.value / 100 })} />
+          <input type="range" style={{ '--at': `${v[k] * 100}%` } as CSSProperties} min={0} max={100} value={Math.round(v[k] * 100)} onChange={(e) => useVolume.setState({ [k]: +e.target.value / 100 })} />
         </label>
       ))}
     </div>

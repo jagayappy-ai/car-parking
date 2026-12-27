@@ -4,7 +4,7 @@
 - [x] B. Bozor jangi: src/oyinlar/bozor/ (rasm.ts rasmlar, index.ts o'yin). public/bozor/ papkasi yo'q edi, qahramonlar kod bilan chizildi
 - [x] C. Laylak uyi: src/oyinlar/laylak/ (bosqich.ts bosqichlar, index.ts o‘yin). 4 bosqich botda sinaldi
 - [x] D. Vodiy Futbol: src/oyinlar/futbol/ (mantiq.ts qoidalar va jamoa aqli, futbolchi.ts, stadion.ts, ovoz.ts, index.ts). Do'stona, kubok, mashg'ulot; 1 va 2 kishi
-- [ ] E. Sayqal, sayt tekshiruvi
+- [x] E. Sayqal, sayt tekshiruvi: to'rtala o'yin ochilgan saytda 2 ta (brauzerdagi) telefon bilan sinaldi
 
 Sinov: dev server 4391, skriptlar scratchpad'da (hub.mjs <oyin> 2 telefon oqimi, bz.mjs bot).
 Karta rasmlari: public/oyinlar/<id>.webp va <id>-kadr.webp (12 kadr), o'yinning o'zidan olinadi.
