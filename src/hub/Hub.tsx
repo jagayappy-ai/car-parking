@@ -189,7 +189,7 @@ function Stage({ g, players, onExit }: { g: Game; players: 1 | 2; onExit: () => 
     padMode.players = players;
     padMode.active = true;
     pads.forEach((p) => p.clear());
-    setScene({ phase: 'oyin', players, panel: null, paused: false, labels: [[], []] });
+    setScene({ phase: 'oyin', players, panel: null, extra: '', paused: false, labels: [[], []] });
     const labels: [string[], string[]] = [[], []];
     void g.load!()
       .then(({ default: create }) => {
@@ -204,6 +204,7 @@ function Stage({ g, players, onExit }: { g: Game; players: 1 | 2; onExit: () => 
           panel: (panel) => setScene({ panel }),
           exit: () => out.current(),
         });
+        setScene({ extra: handle.current.extra?.label ?? '' });
         setReady(true);
       })
       .catch((e: unknown) => {
@@ -232,7 +233,10 @@ function Stage({ g, players, onExit }: { g: Game; players: 1 | 2; onExit: () => 
   }, [stop, ready]);
   useEffect(() => {
     const off = onPhone((m, slot) => {
-      if ('id' in m) handle.current?.onPanel?.(m.id, m.d, slot);
+      if ('id' in m && m.id === 'pauza-qoshimcha') {
+        setPaused(false);
+        handle.current?.extra?.open();
+      } else if ('id' in m) handle.current?.onPanel?.(m.id, m.d, slot);
       else if (m.c === 'pause') setPaused((p) => !p);
       else if (m.c === 'exit') out.current();
     });
@@ -262,6 +266,7 @@ function Stage({ g, players, onExit }: { g: Game; players: 1 | 2; onExit: () => 
             ) : (
               <button className="main" onClick={() => setPaused(false)}>Davom etish</button>
             )}
+            {!lost.length && handle.current?.extra && <button onClick={() => { setPaused(false); handle.current?.extra?.open(); }}>{handle.current.extra.label}</button>}
             <button onClick={() => { setPaused(false); setRound((r) => r + 1); }}>Boshidan boshlash</button>
             <button onClick={onExit}>O‘yindan chiqish</button>
             <Volumes />

@@ -22,6 +22,8 @@ export interface GameHandle {
   setPaused: (on: boolean) => void;
   dispose: () => void;
   onPanel?: (id: string, d: number, slot: number) => void;
+  /** pauza oynasidagi qo'shimcha tugma (masalan, almashtirish) */
+  extra?: { label: string; open: () => void };
 }
 export type GameFactory = (ctx: GameCtx) => GameHandle;
 
@@ -59,7 +61,7 @@ export const GAMES: Game[] = [
     id: 'vodiy-futbol', name: 'Vodiy Futbol', category: 'Sport', image: 'vodiy-futbol', players: 2, pad: 'futbol',
     about: 'Sakkiz jamoa, 11 ga 11. Do‘stona o‘yin, kubok va mashg‘ulot.',
     controls: [['F', 'J', 'Pas / to‘p olish'], ['G', 'K', 'Bo‘sh joyga pas / sirpanish'], ['H', 'L', 'Uzun pas / o‘yinchi almashtirish'], ['R', 'I', 'Zarba / bosim'], ['T', 'O', 'Tezlik']],
-    soon: true,
+    load: () => import('../oyinlar/futbol'),
   },
   {
     id: 'drift', name: 'Drift', category: 'Poyga', image: 'drift', players: 2, pad: 'drift', route: '/drift',

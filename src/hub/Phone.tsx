@@ -289,7 +289,7 @@ function Remote({ code }: { code: string }) {
         <button onClick={() => l.cmd('pause')}>{st.paused ? 'Davom' : 'Pauza'}</button>
         <button onClick={() => l.cmd('exit')}>Chiqish</button>
       </header>
-      {st.paused ? <div className="mid"><p>Pauza</p><button className="big" onClick={() => l.cmd('pause')}>Davom etish</button></div>
+      {st.paused ? <div className="mid"><p>Pauza</p><button className="big" onClick={() => l.cmd('pause')}>Davom etish</button>{st.extra && <button className="plain" onClick={() => l.set('pauza-qoshimcha', 1)}>{st.extra}</button>}</div>
         : st.panel ? <PanelView p={st.panel} link={l} />
         : st.slot >= st.players ? <p className="mid">Bu o‘yin bir kishilik tanlangan.</p>
         : <><Stick link={l} /><Buttons kind={st.pad as 'bozor'} labels={st.labels} link={l} /></>}

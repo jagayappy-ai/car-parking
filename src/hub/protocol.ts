@@ -28,6 +28,8 @@ export type ToPhone =
       labels: string[];
       paused: boolean;
       panel: Panel | null;
+      /** pauzadagi qo'shimcha tugma yozuvi */
+      extra: string;
       drift?: { code: string; p: 1 | 2 };
     }
   | { t: 'bz'; to: string; p: number[] };

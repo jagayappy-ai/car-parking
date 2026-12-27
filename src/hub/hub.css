@@ -87,6 +87,7 @@ kbd { font: 600 0.9rem 'Saira S', sans-serif; color: var(--text); border: 1px so
 .remote .mid small { color: #ab9d8a; font-size: 14px; }
 .remote .room-code { font-size: 64px; }
 .remote .big { background: var(--c); color: #1a120e; font-weight: 600; font-size: 20px; padding: 14px 34px; border-radius: 5px; }
+.remote .plain { background: #332b23; padding: 12px 26px; border-radius: 5px; }
 .remote .big:active { filter: brightness(1.15); }
 .remote input { font-size: 38px; letter-spacing: 0.25em; text-align: center; width: 220px; padding: 8px; background: #28221c; border: 1px solid #41372d; border-radius: 5px; }
 .stick { position: absolute; left: 0; top: 50px; bottom: 0; width: 45%; touch-action: none; }

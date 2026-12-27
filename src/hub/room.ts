@@ -26,9 +26,10 @@ export interface Scene {
   labels: [string[], string[]];
   paused: boolean;
   panel: Panel | null;
+  extra: string;
   drift: [string, string] | null;
 }
-let scene: Scene = { game: '', title: '', phase: 'katalog', players: 1, pad: '', labels: [[], []], paused: false, panel: null, drift: null };
+let scene: Scene = { game: '', title: '', phase: 'katalog', players: 1, pad: '', labels: [[], []], paused: false, panel: null, extra: '', drift: null };
 
 type Handler = (m: { c: 'pause' | 'exit' | 'start' } | { id: string; d: number }, slot: number) => void;
 let handler: Handler = () => {};
@@ -63,7 +64,7 @@ function stateFor(p: Phone, slot: number): ToPhone {
   const code = s.drift?.[slot];
   return {
     t: 'st', to: p.id, slot, game: s.game, title: s.title, phase: s.phase, players: s.players, joined: useRoom.getState().linked,
-    pad: s.pad, labels: s.labels[slot] ?? [], paused: s.paused, panel: s.panel, ...(code ? { drift: { code, p: (slot + 1) as 1 | 2 } } : {}),
+    pad: s.pad, labels: s.labels[slot] ?? [], paused: s.paused, panel: s.panel, extra: s.extra, ...(code ? { drift: { code, p: (slot + 1) as 1 | 2 } } : {}),
   };
 }
 function broadcast() {
