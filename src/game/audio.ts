@@ -1,24 +1,9 @@
 /** Web Audio bilan sintez qilingan motor, shina, urilish va shamol ovozi. */
 import type { Tuning, VehicleSpec } from '../vehicles/specs';
-import { ENGINE_WORKLET_URL, engineConfig } from './engineWorklet';
-
-type Partial_ = [type: OscillatorType, mult: number, gain: number];
-
-const VOICES: Record<string, Partial_[]> = {
-  v10: [['sawtooth', 1, 0.34], ['sawtooth', 0.5, 0.2], ['square', 2, 0.05], ['sine', 0.2, 0.3]],
-  v8: [['sawtooth', 1, 0.3], ['square', 0.5, 0.2], ['sawtooth', 1.5, 0.09], ['sine', 0.25, 0.36]],
-  i4: [['sawtooth', 1, 0.3], ['triangle', 0.5, 0.34], ['square', 2, 0.035], ['sine', 0.5, 0.2]],
-  bike: [['sawtooth', 1, 0.34], ['sawtooth', 2, 0.13], ['square', 0.5, 0.11], ['triangle', 1.01, 0.2]],
-};
-
-function distortion(amount: number) {
-  const curve = new Float32Array(1024);
-  for (let i = 0; i < curve.length; i++) {
-    const x = (i / (curve.length - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
-  }
-  return curve;
-}
+import { SOUNDS } from 'virtual:drift-assets';
+import { ENGINE_WORKLET_URL } from './engineWorklet';
+import { voiceOf } from './voices';
+import recordings from './recordings.json';
 
 export interface AudioFrame {
   rpm: number;
@@ -31,13 +16,82 @@ export interface AudioFrame {
   boost?: number;
   /** asfaltdan tashqaridagi g'ildiraklar ulushi 0..1 */
   offroad?: number;
+  /** tormoz bosilishi 0..1 */
+  brake?: number;
+  /** uzatma: o'zgarsa almashish ovozi chiqadi */
+  gear?: string;
+  /** salon ichidan eshitilishi (bo'g'iq) */
+  inside?: boolean;
 }
 
 export type SoundTune = Pick<Tuning, 'exhaust' | 'power'>;
 
+/** Haqiqiy yozuv: namunalar va [soniya, yonish chastotasi] belgilari */
+interface Recording {
+  data: Float32Array;
+  sr: number;
+  marks: [number, number][];
+}
+const RATE = 32000;
+const tapes = new Map<string, Promise<Recording | null>>();
+
+async function decode(url: string): Promise<Float32Array> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  const buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await res.arrayBuffer());
+  const mono = new Float32Array(buffer.length);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < mono.length; i++) mono[i] += d[i] / buffer.numberOfChannels;
+  }
+  return mono;
+}
+
+/**
+ * Foydalanuvchi qo'ygan yozuvlar: public/sounds/<id>/. Fayl nomidagi son — oborot (3000.mp3); son bo'lmasa
+ * idle/low/mid/high so'zlari qizil chiziqqa nisbatan olinadi.
+ */
+async function ownTape(spec: VehicleSpec): Promise<Recording | null> {
+  const files = (SOUNDS[spec.id] ?? []).filter((f) => !/\.json$/i.test(f));
+  if (!files.length) return null;
+  const parts = await Promise.all(files.map(async (f) => {
+    const n = Number(/(\d{3,5})/.exec(f)?.[1]);
+    const word = /idle|salt/i.test(f) ? spec.idle / spec.redline : /low|past/i.test(f) ? 0.35 : /high|yuqori/i.test(f) ? 0.9 : 0.6;
+    return { data: await decode(`/sounds/${spec.id}/${encodeURIComponent(f)}`), rpm: n || word * spec.redline };
+  }));
+  const data = new Float32Array(parts.reduce((t, p) => t + p.data.length, 0));
+  const marks: [number, number][] = [];
+  let at = 0;
+  for (const p of parts) {
+    data.set(p.data, at);
+    for (let t = 0.12; t < p.data.length / RATE - 0.12; t += 0.12) marks.push([at / RATE + t, (p.rpm / 120) * spec.cylinders]);
+    at += p.data.length;
+  }
+  return { data, sr: RATE, marks };
+}
+
+function tapeOf(spec: VehicleSpec, file?: string): Promise<Recording | null> {
+  const own = (SOUNDS[spec.id] ?? []).length > 0;
+  const key = own ? `own/${spec.id}` : (file ?? '');
+  if (!key) return Promise.resolve(null);
+  let task = tapes.get(key);
+  if (!task) {
+    task = (own ? ownTape(spec) : decode(`/sounds/_rec/${file}.mp3`).then((data) => ({ data, sr: RATE, marks: (recordings as unknown as Record<string, [number, number][]>)[file!] }))).catch((error) => {
+      console.warn('Yozuv yuklanmadi:', error);
+      return null;
+    });
+    tapes.set(key, task);
+  }
+  return task;
+}
+
 class GameAudio {
   private ctx?: AudioContext;
   private master!: GainNode;
+  private muffle!: BiquadFilterNode;
+  private boom!: BiquadFilterNode;
+  private brake!: GainNode;
+  private lastGear?: string;
   private noise!: AudioBuffer;
   private screech!: GainNode;
   private squeal!: OscillatorNode;
@@ -50,24 +104,9 @@ class GameAudio {
   private gravel!: GainNode;
   private workletReady = false;
   private vehicle?: { spec: VehicleSpec; sound: SoundTune };
-  private engine?: {
-    nodes: AudioScheduledSourceNode[];
-    oscs: { osc: OscillatorNode; mult: number }[];
-    out: GainNode;
-    filter?: BiquadFilterNode;
-    intake?: BiquadFilterNode;
-    intakeGain?: GainNode;
-    lfo?: OscillatorNode;
-    node?: AudioWorkletNode;
-    whistle?: { osc: OscillatorNode; gain: GainNode };
-    firing: number;
-    level: number;
-    pops: boolean;
-  };
-  private lastThrottle = 0;
+  private engine?: { node: AudioWorkletNode; out: GainNode };
   private volume = 0.8;
   private muted = true;
-  private lastBoost = 0;
   private horn?: GainNode;
 
   /** Brauzer talabiga ko'ra foydalanuvchi bosishi ichida chaqiriladi. */
@@ -79,7 +118,16 @@ class GameAudio {
       limiter.connect(ctx.destination);
       this.master = ctx.createGain();
       this.master.gain.value = 0;
-      this.master.connect(limiter);
+      // Salon ichida tashqi tovushlar bo'g'iq, past bas esa kuchliroq
+      this.muffle = ctx.createBiquadFilter();
+      this.muffle.type = 'lowpass';
+      this.muffle.frequency.value = 20000;
+      this.muffle.Q.value = 0.4;
+      this.boom = ctx.createBiquadFilter();
+      this.boom.type = 'lowshelf';
+      this.boom.frequency.value = 170;
+      this.boom.gain.value = 0;
+      this.master.connect(this.muffle).connect(this.boom).connect(limiter);
 
       this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -92,13 +140,13 @@ class GameAudio {
       this.rainLow = this.loop([['bandpass', 700, 0.6]]);
       this.roll = this.loop([['lowpass', 650, 0.7]]);
       this.gravel = this.loop([['bandpass', 1900, 0.5], ['highpass', 900, 0.5]]);
+      this.brake = this.loop([['bandpass', 2300, 5], ['highpass', 1200, 0.6]]);
       this.squeal = ctx.createOscillator();
       this.squeal.type = 'triangle';
       this.squealGain = ctx.createGain();
       this.squealGain.gain.value = 0;
       this.squeal.connect(this.squealGain).connect(this.master);
       this.squeal.start();
-      // Yangi motor sintezatori yuklanguncha eski (osilyator) motor ishlaydi
       if (ctx.audioWorklet) {
         const url = ENGINE_WORKLET_URL();
         ctx.audioWorklet
@@ -159,96 +207,25 @@ class GameAudio {
   }
 
   setVehicle(spec: VehicleSpec, sound: SoundTune) {
-    const tune = sound.power > 1.35 ? 'race' : sound.power > 1.08 ? 'sport' : 'stock';
     this.vehicle = { spec, sound };
     const ctx = this.ctx;
-    if (!ctx) return;
-    this.engine?.nodes.forEach((n) => n.stop());
-    this.engine?.node?.disconnect();
-    this.engine?.out.disconnect();
-
-    if (this.workletReady) {
-      const cfg = engineConfig(spec, sound);
-      const out = ctx.createGain();
-      out.gain.value = 0;
-      out.connect(this.master);
-      const node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: cfg });
-      node.connect(out);
-      const nodes: AudioScheduledSourceNode[] = [];
-      let whistle: { osc: OscillatorNode; gain: GainNode } | undefined;
-      if (spec.turbo) {
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        osc.connect(gain).connect(out);
-        osc.start();
-        nodes.push(osc);
-        whistle = { osc, gain };
-      }
-      this.engine = { nodes, oscs: [], out, node, whistle, firing: spec.cylinders / 2, level: 1, pops: tune !== 'stock' || sound.exhaust !== 'stock' };
-      return;
+    if (!ctx || !this.workletReady) return;
+    if (this.engine) {
+      this.engine.node.disconnect();
+      this.engine.node.port.close();
+      this.engine.out.disconnect();
     }
-
-    const voice = spec.kind === 'bike' ? 'bike' : spec.cylinders >= 10 ? 'v10' : spec.cylinders === 8 ? 'v8' : 'i4';
-    const drive = (tune === 'race' ? 3.6 : tune === 'sport' ? 2.4 : 1.5) + (sound.exhaust === 'open' ? 1.8 : sound.exhaust === 'sport' ? 0.9 : 0);
-    const mix = ctx.createGain();
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = distortion(drive);
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.Q.value = (tune === 'race' ? 3.5 : tune === 'sport' ? 2.2 : 0.9) + (sound.exhaust === 'open' ? 1.6 : sound.exhaust === 'sport' ? 0.7 : 0);
+    const voice = voiceOf(spec, sound);
+    const own = (SOUNDS[spec.id] ?? []).length > 0;
+    if (own) voice.rec = { file: '', mix: 1, tone: [1, 1, 1] };
     const out = ctx.createGain();
     out.gain.value = 0;
-    mix.connect(shaper).connect(filter).connect(out).connect(this.master);
-
-    const nodes: AudioScheduledSourceNode[] = [];
-    const partials = [...VOICES[voice]];
-    if (tune === 'race') partials.push(['sawtooth', 1.012, 0.2]);
-    if (sound.exhaust === 'open') partials.push(['square', 1.5, 0.09], ['sawtooth', 2.02, 0.07]);
-    const oscs = partials.map(([type, mult, level]) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      g.gain.value = level;
-      osc.connect(g).connect(mix);
-      osc.start();
-      nodes.push(osc);
-      return { osc, mult };
-    });
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const intake = ctx.createBiquadFilter();
-    intake.type = 'bandpass';
-    intake.Q.value = 1.4;
-    const intakeGain = ctx.createGain();
-    src.connect(intake).connect(intakeGain).connect(mix);
-    src.start();
-    nodes.push(src);
-
-    // Salt yurishdagi notekis "g'o'ldirash"
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    depth.gain.value = tune === 'race' ? 0.05 : 0.025;
-    lfo.connect(depth).connect(out.gain);
-    lfo.start();
-    nodes.push(lfo);
-
-    let whistle: { osc: OscillatorNode; gain: GainNode } | undefined;
-    if (spec.turbo) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      osc.connect(gain).connect(out);
-      osc.start();
-      nodes.push(osc);
-      whistle = { osc, gain };
-    }
-    const level = (tune === 'race' ? 0.3 : tune === 'sport' ? 0.25 : 0.2) * (spec.cylinders === 4 && spec.kind === 'car' ? 0.8 : 1) * (sound.exhaust === 'open' ? 1.22 : sound.exhaust === 'sport' ? 1.1 : 1);
-    this.engine = { nodes, oscs, out, filter, intake, intakeGain, lfo, whistle, firing: spec.cylinders / 2, level, pops: tune !== 'stock' || sound.exhaust !== 'stock' };
+    out.connect(this.master);
+    const node = new AudioWorkletNode(ctx, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { voice, redline: spec.redline, idle: spec.idle, cylinders: spec.cylinders, electric: !!spec.electric } });
+    node.connect(out);
+    this.engine = { node, out };
+    this.lastGear = undefined;
+    if (voice.rec) void tapeOf(spec, voice.rec.file).then((rec) => rec && this.engine?.node === node && node.port.postMessage({ rec }));
   }
 
   update(f: AudioFrame) {
@@ -257,21 +234,21 @@ class GameAudio {
     if (!ctx || !e) return;
     const t = ctx.currentTime;
     const set = (p: AudioParam, v: number, tau = 0.035) => p.setTargetAtTime(v, t, tau);
-    const freq = (f.rpm / 60) * e.firing;
     const load = f.rpm / f.redline;
-    if (e.node) {
-      e.node.parameters.get('rpm')!.setValueAtTime(f.rpm, t);
-      e.node.parameters.get('throttle')!.setValueAtTime(f.throttle, t);
-      e.node.parameters.get('redline')!.setValueAtTime(f.redline, t);
-      set(e.out.gain, 0.8 + load * 0.2);
-    } else if (e.filter && e.intake && e.intakeGain && e.lfo) {
-      e.oscs.forEach((o) => set(o.osc.frequency, freq * o.mult, 0.02));
-      set(e.filter.frequency, 380 + load * 2600 + f.throttle * 1500);
-      set(e.intake.frequency, 300 + freq * 2.2);
-      set(e.intakeGain.gain, 0.05 + f.throttle * 0.22 * (0.4 + load));
-      set(e.out.gain, e.level * (0.45 + f.throttle * 0.4 + load * 0.25));
-      set(e.lfo.frequency, f.rpm / 120);
+    const p = e.node.parameters;
+    p.get('rpm')!.setValueAtTime(f.rpm, t);
+    p.get('throttle')!.setValueAtTime(f.throttle, t);
+    p.get('boost')!.setValueAtTime(f.boost ?? 0, t);
+    p.get('speed')!.setValueAtTime(Math.abs(f.speed), t);
+    set(e.out.gain, 0.8 + load * 0.2);
+    if (f.gear !== undefined) {
+      if (this.lastGear !== undefined && f.gear !== this.lastGear && f.throttle > 0.4) e.node.port.postMessage({ shift: 1 });
+      this.lastGear = f.gear;
     }
+    set(this.muffle.frequency, f.inside ? 1100 : 20000, 0.08);
+    set(this.boom.gain, f.inside ? 5 : 0, 0.08);
+    // Kuchli tormozda disk va kolodka vizillashi
+    set(this.brake.gain, (f.brake ?? 0) > 0.35 ? Math.min(1, f.speed / 90) * (f.brake ?? 0) * 0.05 : 0, 0.06);
 
     const s = Math.max(0, f.screech - 0.15);
     set(this.screech.gain, s * s * 0.55, 0.05);
@@ -283,20 +260,6 @@ class GameAudio {
     const off = f.offroad ?? 0;
     set(this.roll.gain, Math.min(0.12, (f.speed / 160) ** 1.3 * 0.12) * (1 - 0.5 * off), 0.15);
     set(this.gravel.gain, off * Math.min(1, f.speed / 70) * 0.2, 0.1);
-
-    if (e.whistle) {
-      const boost = f.boost ?? 0;
-      set(e.whistle.osc.frequency, 1500 + boost * 3200 + f.rpm * 0.12, 0.05);
-      set(e.whistle.gain.gain, boost * boost * 0.12, 0.06);
-      // Gaz tashlanganda turbo "pshsh"
-      if (this.lastBoost > 0.45 && f.throttle < 0.2) this.burst(0, 5200, 0.22 * this.lastBoost, 0.45);
-      this.lastBoost = boost;
-    }
-    // Gaz qo'yib yuborilganda egzozdan "pat-pat"
-    if (e.pops && !e.node && this.lastThrottle > 0.6 && f.throttle < 0.2 && load > 0.5) {
-      for (let i = 0; i < 4; i++) this.burst(0.05 + i * 0.07 * Math.random(), 700 + Math.random() * 500, 0.16, 0.05);
-    }
-    this.lastThrottle = f.throttle;
   }
 
   private burst(delay: number, cutoff: number, level: number, length: number) {

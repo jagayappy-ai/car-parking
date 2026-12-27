@@ -325,6 +325,9 @@ function VehicleBody({ spec, tune, target, fx, beam, onReady, player = 0, visual
       screech: physics.screech,
       scrape: scraping,
       boost: Math.max(physics.boost, stockTurbo),
+      brake: state.current.input.brake,
+      gear: physics.gearLabel,
+      inside: camMode === 'cockpit',
       offroad: grounded ? physics.wheels.filter((w) => w.grounded && !w.asphalt).length / Math.max(1, physics.wheels.length) : 0,
     });
   }, -20);
