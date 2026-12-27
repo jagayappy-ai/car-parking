@@ -17,7 +17,7 @@ const CSS = `
 .fb-say{position:absolute;left:1.6rem;top:4.3rem;max-width:24rem;background:#10211bdd;padding:.45rem .85rem;font-size:1rem;border-left:.3rem solid #d8b44a}
 .fb-say:empty{display:none}
 .fb-who{position:absolute;bottom:1.5rem;width:15rem}.fb-who.l{left:1.6rem}.fb-who.r{right:1.6rem;text-align:right}
-.fb-who b{display:block;font-weight:600;font-size:1.05rem;text-shadow:0 1px 3px #000}
+.fb-who b{display:block;font-weight:600;font-size:1.3rem;text-shadow:0 1px 3px #000}
 .fb-bar{height:.42rem;background:#0c1713cc;margin-top:.3rem}.fb-bar i{display:block;height:100%;background:#a9c77c}
 .fb-bar.p{height:.7rem;opacity:0}.fb-bar.p i{background:linear-gradient(90deg,#e9e4d2 0 60%,#e0a83a 60% 82%,#d2502f 82%);background-size:15rem 100%}.fb-who.r .fb-bar i{margin-left:auto}
 .fb-map{position:absolute;bottom:1.3rem;left:50%;transform:translateX(-50%);opacity:.86}
@@ -119,8 +119,8 @@ export default function create(ctx: GameCtx): GameHandle {
   const ballMesh = new Mesh(new SphereGeometry(0.125, 24, 16), new MeshStandardMaterial({ map: ballTexture(), roughness: 0.45 }));
   ballMesh.castShadow = true;
   const rings = [0, 1].map((i) => {
-    const m = new Mesh(new RingGeometry(0.42, 0.55, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: COLORS[i], transparent: true, opacity: 0.95, depthWrite: false }));
-    const cone = new Mesh(new RingGeometry(0, 0.19, 3, 1, -Math.PI / 2 + Math.PI), new MeshBasicMaterial({ color: COLORS[i], depthTest: false }));
+    const m = new Mesh(new RingGeometry(0.46, 0.64, 32).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: COLORS[i], transparent: true, opacity: 0.95, depthWrite: false }));
+    const cone = new Mesh(new RingGeometry(0, 0.25, 3, 1, -Math.PI / 2 + Math.PI), new MeshBasicMaterial({ color: COLORS[i], depthTest: false }));
     cone.position.y = 2.25;
     m.add(cone);
     m.renderOrder = 2;
@@ -506,9 +506,9 @@ export default function create(ctx: GameCtx): GameHandle {
       look.set(d * L, 1.1, 0);
       fov += (30 - fov) * k;
     } else {
-      eye.set(focus.x * 0.88, close ? 14.5 : 20, focus.z * 0.6 + (close ? 33 : 42));
+      eye.set(focus.x * 0.88, close ? 13 : 17.5, focus.z * 0.6 + (close ? 31 : 38));
       look.set(focus.x, 0, focus.z * 0.96 - 1 + Math.max(0, focus.z) * 0.1);
-      fov += ((close ? 21 : 25) - fov) * k;
+      fov += ((close ? 20 : 23) - fov) * k;
     }
     cam.position.lerp(eye, m.pens || m.restart?.kind === 'penalty' ? Math.min(1, dt * 2) : Math.min(1, dt * 6));
     aim(look, dt * 7);

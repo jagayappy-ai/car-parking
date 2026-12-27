@@ -31,7 +31,7 @@ function pitch(wet: boolean) {
   // Eskirgan joylar
   for (let i = 0; i < 900; i++) {
     const near = Math.random() < 0.35, x = near ? (Math.random() < 0.5 ? -1 : 1) * (L - Math.random() * 7) : (Math.random() * 2 - 1) * L, z = near ? (Math.random() - 0.5) * 11 : (Math.random() * 2 - 1) * B;
-    g.fillStyle = near ? 'rgba(140,125,70,.05)' : Math.random() < 0.5 ? 'rgba(30,60,20,.06)' : 'rgba(150,180,90,.05)';
+    g.fillStyle = near ? 'rgba(140,125,70,.05)' : Math.random() < 0.5 ? 'rgba(30,60,20,.02)' : 'rgba(150,180,90,.018)';
     g.beginPath();
     g.ellipse(x, z, 0.4 + Math.random() * 1.6, 0.3 + Math.random(), Math.random() * 3, 0, 7);
     g.fill();

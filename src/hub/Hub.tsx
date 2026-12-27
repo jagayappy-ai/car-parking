@@ -1,12 +1,12 @@
 /** Katalog, o'yin sahifasi va o'yin ekrani (noutbuk tomoni). */
 import { QRCodeSVG } from 'qrcode.react';
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import './hub.css';
-import { CATEGORIES, GAMES, gameById, recentGames, remember, type Category, type Game, type GameHandle } from './games';
+import { CATEGORIES, GAMES, gameById, recentGames, remember, turn, loadOptions, type Category, type Game, type GameHandle, type Option } from './games';
 import { padMode, pads } from './pads';
 import { COLORS } from './protocol';
-import { buzz, onPhone, openRoom, setScene, useRoom } from './room';
+import { buzz, firstSeat, onPhone, openRoom, setScene, swapSeats, useRoom } from './room';
 import { Sound, useVolume } from './sound';
 
 const setup = localStorage;
@@ -88,6 +88,52 @@ export function Volumes() {
   );
 }
 
+function Pick({ o, v, onTurn }: { o: Option; v: Record<string, number>; onTurn: (d: number) => void }) {
+  return (
+    <div className="pick">
+      <span>{o.label}</span>
+      <button aria-label={`${o.label}: oldingi`} onClick={() => onTurn(-1)}><i className="l" /></button>
+      <b>{o.values[v[o.id]] ?? o.values[0]}</b>
+      <button aria-label={`${o.label}: keyingi`} onClick={() => onTurn(1)}><i className="r" /></button>
+    </div>
+  );
+}
+
+/** O'yinchining chiptasi: o'z QR kodi, o'z sozlamasi, o'z tugmalari */
+function Ticket({ g, i, code, on, alone, children }: { g: Game; alone: boolean; i: 0 | 1; code: string; on: boolean; children: ReactNode }) {
+  const [keys, setKeys] = useState(false);
+  const url = `${location.origin}/telefon?x=${code}&o=${i + 1}`;
+  const table = (
+    <table>
+      <tbody>
+        <tr><td><kbd>{i ? 'Strelkalar' : 'WASD'}</kbd></td><td>Yurish</td></tr>
+        {g.controls.map((c) => <tr key={c[2]}><td><kbd>{c[i]}</kbd></td><td>{c[2]}</td></tr>)}
+      </tbody>
+    </table>
+  );
+  return (
+    <article className={`ticket${on ? ' on' : ''}`} style={{ '--c': COLORS[i] } as CSSProperties}>
+      <header>
+        <h2>{i + 1}-o‘yinchi</h2>
+        <small>{on ? 'Telefon ulandi' : keys ? 'Klaviaturada o‘ynaydi' : 'Telefon kutilmoqda'}</small>
+      </header>
+      <div className="middle">
+        {keys ? table : (
+          <>
+            <div className="qr">
+              {code && <QRCodeSVG value={url} size={400} level="M" bgColor="#ece2cf" fgColor="#231a13" marginSize={1} title={`${i + 1}-o‘yinchi QR kodi`} />}
+              {on && <span>Ulandi</span>}
+            </div>
+            <p>Telefon kamerasini shu kodga tuting</p>
+          </>
+        )}
+      </div>
+      <div className="own">{children}{alone && !g.route && table}</div>
+      {!alone && !g.route && <button className="other" onClick={() => setKeys(!keys)}>{keys ? 'QR kodni ko‘rsatish' : 'Klaviatura tugmalari'}</button>}
+    </article>
+  );
+}
+
 export function GamePage() {
   const { id = '' } = useParams();
   const g = gameById(id);
@@ -95,12 +141,17 @@ export function GamePage() {
   const { code, linked } = useRoom();
   const [players, setPlayers] = useState<1 | 2>(() => (setup.getItem('oyinchilar') === '2' ? 2 : 1));
   const [playing, setPlaying] = useState(false);
+  const [v, setV] = useState<Record<string, number>>(() => (g ? loadOptions(g) : {}));
   const ok = !!g && !g.soon;
-  const joined = linked.slice(0, players).every(Boolean);
+  const slots = ([0, 1] as const).slice(0, players);
+  const joined = slots.every((i) => linked[i]);
+  const options = (g?.options ?? []).filter((o) => (o.slot ?? 0) < players && (o.show?.(players, v) ?? true));
+  const change = useCallback((o: Option, d: number) => g && setV((old) => turn(g, old, o, d)), [g]);
 
   const start = useCallback(() => {
     if (!g) return;
     remember(g.id);
+    if (players === 1) firstSeat();
     if (g.route) return void go(g.route, { state: { players } });
     void document.documentElement.requestFullscreen?.().catch(() => undefined);
     setPlaying(true);
@@ -108,60 +159,59 @@ export function GamePage() {
 
   useEffect(() => openRoom(), []);
   useEffect(() => {
+    if (players === 1 && !linked[0] && linked[1]) firstSeat();
+  }, [players, linked]);
+  // O'yin ichidagi menyu ham shu sozlamalarni o'zgartiradi: qaytganda qayta o'qiladi
+  useEffect(() => void (g && !playing && setV(loadOptions(g))), [g, playing]);
+  useEffect(() => {
     if (!ok) return void go('/', { replace: true });
     if (playing) return;
     document.title = g.name;
     padMode.active = false;
     setup.setItem('oyinchilar', String(players));
-    setScene({ game: g.id, title: g.name, phase: 'sahifa', pad: g.pad, players, paused: false, drift: null, panel: { title: g.name, rows: [{ id: 'players', label: 'O‘yinchilar', value: `${players} kishi` }], buttons: [] } });
+    const rows = options.map((o, i) => ({ id: `s${i}`, label: o.slot === undefined || players === 1 ? o.label : `${o.slot + 1}-o‘yinchi: ${o.label.toLowerCase()}`, value: o.values[v[o.id]] ?? o.values[0] }));
+    setScene({ game: g.id, title: g.name, phase: 'sahifa', pad: g.pad, players, paused: false, drift: null, panel: { title: g.name, rows: [{ id: 'players', label: 'O‘yinchilar', value: `${players} kishi` }, ...rows], buttons: [] } });
     return onPhone((m) => {
-      if ('id' in m) setPlayers((p) => (p === 1 ? 2 : 1));
-      else if (m.c === 'start' && useRoom.getState().linked.slice(0, players).every(Boolean)) start();
+      if ('id' in m) {
+        if (m.id === 'players') setPlayers((p) => (p === 1 ? 2 : 1));
+        else if (options[+m.id.slice(1)]) change(options[+m.id.slice(1)], m.d);
+      } else if (m.c === 'start' && useRoom.getState().linked.slice(0, players).every(Boolean)) start();
       else if (m.c === 'exit') void go('/');
     });
-  }, [ok, g, go, players, playing, start]);
+  });
 
   if (!g || !ok) return null;
   if (playing) return <Stage g={g} players={players} onExit={() => setPlaying(false)} />;
-  const url = `${location.origin}/telefon?x=${code}`;
+  const shared = options.filter((o) => o.slot === undefined);
   return (
-    <main className="hub page">
-      <Link className="back" to="/">Hamma o‘yinlar</Link>
+    <main className={`hub page p${players}`}>
       <div className="left">
+        <Link className="back" to="/">Hamma o‘yinlar</Link>
         <img className="poster" src={`/oyinlar/${g.image}.webp`} alt="" />
         <h1>{g.name}</h1>
         <p>{g.about}</p>
+        {shared.length > 0 && <section className="shared">{shared.map((o) => <Pick key={o.id} o={o} v={v} onTurn={(d) => change(o, d)} />)}</section>}
       </div>
       <div className="right">
         <div className="seg">
+          <span>Necha kishi o‘ynaydi?</span>
           {([1, 2] as const).map((n) => (
-            <button key={n} className={n === players ? 'on' : ''} onClick={() => setPlayers(n)}>{n} o‘yinchi</button>
+            <button key={n} className={n === players ? 'on' : ''} aria-pressed={n === players} onClick={() => setPlayers(n)}>{n} o‘yinchi</button>
           ))}
         </div>
-        <div className="join-box">
-          {code && <QRCodeSVG value={url} size={400} level="M" bgColor="#f1e9db" fgColor="#1c1713" marginSize={2} />}
-          <div>
-            <small>Telefon kamerasi bilan oching</small>
-            <b className="room-code">{code}</b>
-            <small>yoki {location.host}/telefon da shu kodni yozing</small>
-          </div>
-        </div>
-        <ul className="seats">
-          {[0, 1].slice(0, players).map((i) => (
-            <li key={i} className={linked[i] ? 'on' : ''} style={{ ['--c' as string]: COLORS[i] }}>
-              {i + 1}-o‘yinchi {linked[i] ? 'ulandi' : 'telefoni kutilmoqda'}
-            </li>
+        <div className="tickets">
+          {slots.map((i) => (
+            <Ticket key={i} g={g} i={i} code={code} on={linked[i]} alone={players === 1}>
+              {options.filter((o) => o.slot === i).map((o) => <Pick key={o.id} o={o} v={v} onTurn={(d) => change(o, d)} />)}
+            </Ticket>
           ))}
-        </ul>
-        <button className="go" onClick={start}>{joined || g.route ? 'Boshlash' : 'Klaviatura bilan boshlash'}</button>
-        <table>
-          <tbody>
-            {!g.route && <tr><td><kbd>WASD</kbd></td>{players === 2 && <td><kbd>Strelkalar</kbd></td>}<td>Yurish</td></tr>}
-            {g.controls.map(([a, b, what]) => (
-              <tr key={what}><td><kbd>{a}</kbd></td>{players === 2 && <td><kbd>{b}</kbd></td>}<td>{what}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        </div>
+        <div className="by-hand">
+          <small>Kamera o‘qimasa, telefonda <u>{location.host}/telefon</u> ni oching va kodni yozing</small>
+          <b className="room-code">{code}</b>
+          {players === 2 && linked.some(Boolean) && <button onClick={swapSeats}>Telefonlar o‘rnini almashtirish</button>}
+        </div>
+        <button className="go" onClick={start}>{joined || g.route ? 'Boshlash' : linked.some(Boolean) && players === 2 ? `Boshlash (${linked[0] ? 2 : 1}-o‘yinchi klaviaturada)` : 'Telefonsiz boshlash'}</button>
       </div>
     </main>
   );

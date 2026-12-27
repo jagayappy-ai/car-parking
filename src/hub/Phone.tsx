@@ -39,7 +39,10 @@ class Link {
   b = 0;
   x = 0;
   y = 0;
-  constructor(private out: (m: ToHost) => void) {}
+  constructor(private send: (m: ToHost) => void, private seat: number) {}
+  private out(m: ToHost) {
+    this.send(this.seat ? { ...m, o: this.seat } : m);
+  }
   push = () => {
     clearTimeout(this.later);
     this.later = 0;
@@ -203,7 +206,7 @@ function PanelView({ p, link }: { p: Panel; link: Link }) {
   );
 }
 
-function Remote({ code }: { code: string }) {
+function Remote({ code, seat }: { code: string; seat: number }) {
   const [status, setStatus] = useState<ClientStatus>('connecting');
   const [st, setSt] = useState<State | null>(null);
   const [tilt, setTilt] = useState(false);
@@ -220,7 +223,7 @@ function Remote({ code }: { code: string }) {
       },
       setStatus,
     );
-    const l = (link.current = new Link((m) => client.send(m as unknown as PultMsg)));
+    const l = (link.current = new Link((m) => client.send(m as unknown as PultMsg), seat));
     ready(true);
     const beat = setInterval(l.push, 500);
     const stop = (e: Event) => e.preventDefault();
@@ -250,7 +253,7 @@ function Remote({ code }: { code: string }) {
       window.removeEventListener('click', first);
       void lock?.release().catch(() => undefined);
     };
-  }, [code]);
+  }, [code, seat]);
 
   const l = link.current;
   const linked = status === 'linked' && st;
@@ -260,7 +263,7 @@ function Remote({ code }: { code: string }) {
     return <Suspense fallback={null}><DriftPult key={st.drift.code} code={st.drift.code} player={st.drift.p} /></Suspense>;
   }
   if (!l || !linked)
-    return <div className="remote"><div className="mid"><p>{status === 'retry' ? 'Aloqa uzildi, qayta ulanmoqda' : 'Ulanmoqda'}</p><b className="room-code">{code}</b><small>Noutbukda shu kod turgan bo‘lsa, bir necha soniya kuting</small></div></div>;
+    return <div className="remote"><div className="mid"><p>{status === 'retry' ? 'Aloqa uzildi, qayta ulanmoqda' : 'Ulanmoqda'}</p>{seat > 0 && <span className="who">{seat}-o‘yinchi</span>}<b className="room-code">{code}</b><small>Noutbukda shu kod turgan bo‘lsa, bir necha soniya kuting</small></div></div>;
   if (st.slot < 0) return <div className="remote"><p className="mid">Xonada ikkala o‘rin ham band.</p></div>;
   const me = <span className="who">{st.slot + 1}-o‘yinchi</span>;
   const color = { ['--c' as string]: COLORS[st.slot] };
@@ -303,7 +306,7 @@ export default function Phone() {
   const code = (params.get('x') ?? '').replace(/\D/g, '');
   const [text, setText] = useState('');
   useEffect(() => void (document.title = 'Pult'), []);
-  if (code.length === 4) return <Remote key={code} code={code} />;
+  if (code.length === 4) return <Remote key={code} code={code} seat={+(params.get('o') ?? 0)} />;
   return (
     <div className="remote">
       <form className="mid" onSubmit={(e) => { e.preventDefault(); if (text.length === 4) setParams({ x: text }); }}>

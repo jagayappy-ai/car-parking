@@ -342,7 +342,7 @@ export class Match {
     const err = this.noise(p, this.attr(p, 'shot')) * (1 + Math.max(0, power - 0.72) * 2.4);
     void sx;
     const auto = Math.abs(sz) < 0.2 ? (this.keeper(1 - p.team).z > 0 ? -0.55 : 0.55) : clamp(sz, -1, 1) * 0.86;
-    let tz = auto * GW + gauss() * err * far * 0.19;
+    let tz = auto * GW + gauss() * err * far * 0.155;
     let ty = 0.25 + power * 1.75 + Math.abs(gauss()) * err * far * 0.12 * power;
     const v = 15.5 + power * 13 + this.attr(p, 'shot') * 0.055;
     const curl = clamp(Math.abs(sz) < 0.2 ? gauss() * 0.4 : sz, -1, 1) * (this.restart ? 1.25 : 0.8) * clamp(far / 22, 0.2, 1.2);
@@ -632,7 +632,7 @@ export class Match {
         k.dy = th.y;
         k.side = Math.sign(dz) || 1;
         const need = Math.max(0, Math.abs(dz) - 1.25) / Math.max(0.3, th.t);
-        const can = 1.5 + this.attr(k, 'def') * 0.024;
+        const can = 0.75 + this.attr(k, 'def') * 0.024;
         k.vz = Math.sign(dz) * Math.min(need, can);
         k.vx = 0;
         k.h = Math.atan2(d, 0);
@@ -653,7 +653,7 @@ export class Match {
       const own = this.last?.team === t && this.pass && this.lastKick?.p.team === t && this.last !== k;
       let hit = false;
       if (k.act === 'dive' && k.at > 0.04 && k.at < 0.8) {
-        const s = Math.min(1, k.at / 0.3), rz = k.side * (Math.abs(k.dz) < 0.7 ? 0.5 : 1.55 * s);
+        const s = Math.min(1, k.at / 0.3), rz = k.side * (Math.abs(k.dz) < 0.7 ? 0.5 : 1.3 * s);
         const a = clamp((b.z - k.z) * Math.sign(rz || 1), 0, Math.abs(rz)) * Math.sign(rz || 1);
         const hy = Math.abs(k.dz) < 0.7 ? clamp(b.y, 0.2, 2.35) : 0.35 + (k.dy - 0.3) * Math.min(1, Math.abs(a) / 1.2) + 0.25;
         hit = Math.abs(b.x - k.x) < 0.65 && Math.abs(b.z - k.z - a) < 0.28 && Math.abs(b.y - clamp(hy, 0.15, 2.5)) < 0.46;
@@ -1188,7 +1188,7 @@ export class Match {
     th.t = t;
     th.z = z;
     th.y = y;
-    if (was < 0) th.react = (0.5 - this.attr(this.keeper(def), 'def') * 0.0017) / Math.sqrt(this.brain(def)) + Math.random() * 0.06;
+    if (was < 0) th.react = (0.57 - this.attr(this.keeper(def), 'def') * 0.0017) / Math.sqrt(this.brain(def)) + Math.random() * 0.06;
   }
 
   // -------------------------------------------------------------- almashtirish va vaqt

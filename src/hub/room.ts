@@ -1,5 +1,5 @@
 /**
- * Xona: 4 xonali kod, bitta QR, ikkita o'rin. Drift ishlatadigan PeerJS va zaxira kanal (relay) shu yerda ham ishlaydi.
+ * Xona: 4 xonali kod, har o'ringa bittadan QR. Drift ishlatadigan PeerJS va zaxira kanal (relay) shu yerda ham ishlaydi.
  * Telefon o'yin almashganda uzilmaydi, uzilib qaytsa o'z o'rnini oladi.
  */
 import type { DataConnection, Peer } from 'peerjs';
@@ -46,6 +46,8 @@ interface Phone {
   via: number | null;
   seen: number;
   k: number;
+  /** telefon oxirgi marta so'ragan o'rin */
+  want: number;
 }
 const seats: (Phone | null)[] = [null, null];
 let extra: Phone[] = [];
@@ -90,18 +92,41 @@ function refresh() {
   broadcast();
 }
 
+/** Telefonlar o'rnini almashtiradi */
+export function swapSeats() {
+  seats.reverse();
+  pads.slice(0, 2).forEach((p) => p.release());
+  refresh();
+  broadcast();
+}
+/** Bir kishilik o'yinda yolg'iz telefon ikkinchi o'rinda qolib ketmasin */
+export function firstSeat() {
+  if (!alive(seats[0]) && alive(seats[1])) swapSeats();
+}
+
 function receive(m: ToHost, conn: DataConnection | null, via: number | null) {
   if (!m?.i) return;
   let slot = seats.findIndex((s) => s?.id === m.i);
   let phone = slot >= 0 ? seats[slot]! : (extra.find((e) => e.id === m.i) ?? null);
-  if (!phone) phone = { id: m.i, conn: null, via: null, seen: 0, k: 0 };
+  if (!phone) phone = { id: m.i, conn: null, via: null, seen: 0, k: 0, want: 0 };
   const fresh = !alive(phone);
   phone.seen = performance.now();
   if (conn) phone.conn = conn;
   else if (!phone.conn?.open) phone.via = via;
+  const want = m.o === 1 || m.o === 2 ? m.o : 0;
+  if (want !== phone.want) {
+    phone.want = want;
+    // Boshqa o'yinchining QR kodi o'qildi: o'sha o'rin bo'sh bo'lsa ko'chadi
+    if (want && slot >= 0 && slot !== want - 1 && !alive(seats[want - 1])) {
+      pads[slot].release();
+      seats[slot] = null;
+      slot = -1;
+    }
+  }
   if (slot < 0) {
+    if (want && !alive(seats[want - 1])) slot = want - 1;
     // Avval uzilgan telefonning o'rni, keyin bo'sh o'rin
-    slot = seats.findIndex((s) => s && !alive(s));
+    if (slot < 0) slot = seats.findIndex((s) => s && !alive(s));
     if (slot < 0) slot = seats.indexOf(null);
     if (slot >= 0) {
       seats[slot] = phone;

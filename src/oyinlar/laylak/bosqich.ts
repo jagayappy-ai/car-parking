@@ -211,8 +211,8 @@ const minora = () => {
   bell(0.2);
   p.note('Qo‘ng‘iroqni cho‘qi', 110, 0.35);
   wind(280, -240, 340, 'B');
-  step(390, -500, 160).item('chop').pat(130, -160);
-  step(560, -560, 70, 'taxta', { move: [0, -70, 5] });
+  step(390, -500, 260).item('chop').pat(130, -160);
+  step(550, -560, 90, 'taxta', { move: [0, -80, 5] });
   step(400, -690, 110).mark(0.5).foe('qarga', 0.5, 90, 80);
   bell(0.75);
   wind(270, -690, 380, 'A');

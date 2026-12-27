@@ -183,7 +183,16 @@ export default function create(ctx: GameCtx): GameHandle {
 
   let mode: 'tanlash' | 'hikoya' | 'jang' | 'otish' | 'yutqazdi' | 'oxir' = 'tanlash';
   let clock = 0;
-  const pick: Kind[] = ['palvon', 'nilufar'];
+  const opt = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('bozor-sozlama') ?? '{}') as Record<string, number>;
+    } catch {
+      return {};
+    }
+  })();
+  const pick: Kind[] = opt.q0 ? ['nilufar', 'palvon'] : ['palvon', 'nilufar'];
+  const skill = opt.skill ?? 1;
+  const keepPick = () => localStorage.setItem('bozor-sozlama', JSON.stringify({ ...opt, q0: +(pick[0] === 'nilufar'), q1: +(pick[0] === 'palvon') }));
   let part = 0;
   let scene: Backdrop = backdrop(0, 640);
   let heroes: Fighter[] = [];
@@ -271,7 +280,7 @@ export default function create(ctx: GameCtx): GameHandle {
 
   function hurt(v: Fighter, by: Fighter, dmg: number, push: number, knock: boolean, dir: number) {
     if (v.safe > 0 || v.state === 'fall' || v.state === 'lie' || v.state === 'rise' || v.state === 'out') return false;
-    dmg = Math.round(dmg);
+    dmg = Math.round(v.player ? dmg * [0.65, 1, 1.35][skill] : dmg);
     v.hp = Math.max(0, v.hp - dmg);
     v.flash = 0.07;
     freeze = 0.06;
@@ -684,6 +693,7 @@ export default function create(ctx: GameCtx): GameHandle {
       if (queue.length && spawnT <= 0 && foes.length < 5) {
         const k = queue.shift()!;
         const e = new Fighter(k, 0, 0);
+        e.hp = e.max = Math.round(e.max * [0.8, 1, 1.2][skill]);
         if (count === 2) e.hp = e.max = Math.round(e.max * (k === 'bori' ? 1.5 : 1.15));
         const from = k === 'bori' ? 1 : Math.floor(Math.random() * 3);
         // Chetdan yoki rasta ortidan
@@ -884,6 +894,7 @@ export default function create(ctx: GameCtx): GameHandle {
           turned[i] = true;
           if (count === 1) pick[0] = pick[0] === 'palvon' ? 'nilufar' : 'palvon';
           else pick.reverse();
+          keepPick();
           S.tone({ f: 330, len: 0.06, gain: 0.12, type: 'square' });
         } else if (Math.abs(x) < 0.3) turned[i] = false;
         ctx.labels(i, ['Boshlash', 'Boshlash', 'Boshlash', 'Boshlash']);

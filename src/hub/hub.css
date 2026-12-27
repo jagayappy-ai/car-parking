@@ -14,45 +14,80 @@
 .recent a { display: flex; align-items: center; gap: 0.7rem; padding-right: 1rem; background: var(--card); color: var(--text); text-decoration: none; border-radius: 4px; overflow: hidden; font-size: 0.98rem; }
 .recent a:hover { background: #332b23; }
 .recent img { width: 4.6rem; height: 2.6rem; object-fit: cover; display: block; background: var(--line); }
-.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1.6rem; }
+.shelf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem 2rem; }
 .game { display: block; color: var(--text); text-decoration: none; }
-.game .art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 5px; background: var(--card); }
-.game .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.game .art i { position: absolute; inset: 0; background-size: 1200% 100%; opacity: 0; }
+.game .art { position: relative; display: block; height: max(13rem, 33vh); overflow: hidden; border-radius: 5px; background: var(--card); }
+.game .art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 85%; display: block; }
+.game .art i { position: absolute; left: 0; top: 50%; width: 100%; aspect-ratio: 16 / 9; transform: translateY(-50%); background-size: 1200% 100%; opacity: 0; }
 .game:hover .art i, .game:focus-visible .art i { opacity: 1; animation: kadr 1.7s steps(12) infinite; }
 @keyframes kadr { to { background-position-x: 109.09%; } }
-.game .line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.75rem; gap: 1rem; }
-.game b { font-weight: 600; font-size: 1.22rem; }
+.game .line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.6rem; gap: 1rem; }
+.game b { font: 800 1.75rem/1.1 'Saira C', sans-serif; }
 .game:hover b { color: var(--hot); }
-.game small { color: var(--soft); font-size: 0.92rem; }
+.game small { color: var(--soft); font-size: 1rem; }
 .game.soon { opacity: 0.5; }
+@media (max-width: 760px) { .shelf { grid-template-columns: 1fr; } }
 .hub .none { color: var(--soft); }
 .hub footer { margin-top: auto; color: var(--soft); font-size: 0.95rem; }
 
-.hub.page { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 1.4rem 4rem; align-content: start; }
-.page .back { grid-column: 1 / -1; color: var(--soft); text-decoration: none; justify-self: start; }
+/* O'yin sahifasi: chapda o'yin, o'ngda har o'yinchining chiptasi */
+.hub.page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 1.6rem 3.4rem; align-content: center; padding-top: 1.4rem; padding-bottom: 1.4rem; }
+.page .back { display: inline-block; margin-bottom: 1.2rem; color: var(--soft); text-decoration: none; }
 .page .back::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.6rem; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .page .back:hover { color: var(--text); }
-.page .left p { color: var(--soft); font-size: 1.12rem; line-height: 1.5; max-width: 34rem; }
+.page .left p { color: var(--soft); font-size: 1.12rem; line-height: 1.5; }
 .page .poster { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: var(--card); display: block; }
-.page h1 { margin: 1.3rem 0 0.7rem; }
-.page .right { display: flex; flex-direction: column; gap: 1.2rem; }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 4px; }
-.seg button { flex: 1; padding: 0.7rem; color: var(--soft); }
-.seg button.on { background: var(--text); color: var(--bg); }
-.join-box { display: flex; gap: 1.5rem; align-items: center; }
-.join-box svg { width: 11.5rem; height: 11.5rem; border-radius: 4px; flex: none; }
-.join-box small { display: block; color: var(--soft); font-size: 0.95rem; line-height: 1.4; }
+.page h1 { margin: 1.2rem 0 0.6rem; font-size: 3.1rem; }
+.page .right { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+.seg { display: flex; align-items: center; gap: 0.5rem; }
+.seg span { flex: 1; font-size: 1.2rem; }
+.seg button { padding: 0.6rem 1.5rem; color: var(--soft); border: 1px solid var(--line); border-radius: 4px; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.p1 .tickets { grid-template-columns: 1fr; }
+.ticket { --ink: #231a13; --dim: #75654f; background: #ece2cf; color: var(--ink); border-radius: 5px; display: flex; flex-direction: column; overflow: hidden; }
+.ticket header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.2rem; background: var(--c); color: #1a110b; flex-wrap: nowrap; }
+.ticket h2 { font-size: 2.1rem; text-transform: none; }
+.ticket header small { font-size: 0.98rem; }
+.ticket .middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.9rem 1.2rem; min-height: 18.6rem; }
+.ticket .middle p { color: var(--dim); font-size: 1rem; text-align: center; }
+.qr { position: relative; }
+.qr svg { display: block; width: 15.4rem; height: 15.4rem; }
+.qr span { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; padding: 0.5rem 1.4rem; background: var(--c); font: 800 1.9rem 'Saira C', sans-serif; border: 0.4rem solid #ece2cf; }
+.ticket.on .qr svg { opacity: 0.16; }
+.ticket table { border-collapse: collapse; width: 100%; font-size: 1.05rem; }
+.ticket td { padding: 0.34rem 1rem 0.34rem 0; }
+.ticket td:last-child { width: 100%; }
+kbd { font: 600 0.95rem 'Saira S', sans-serif; border: 1px solid #b8a98f; border-radius: 3px; padding: 0.1rem 0.55rem; white-space: nowrap; }
+/* yirtiladigan chiziq */
+.ticket .own { border-top: 2px dashed #b8a98f; padding: 0.55rem 1.2rem 0; }
+.ticket .own:empty { padding: 0; }
+.ticket .other { padding: 0.55rem 1.2rem 0.75rem; color: var(--dim); font-size: 1rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.ticket .other:hover { color: var(--ink); }
+.p1 .ticket { display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: auto 1fr auto; }
+.p1 .ticket header { grid-column: 1 / -1; }
+.p1 .ticket table { margin-top: 0.6rem; }
+.p1 .ticket .own { border-top: 0; border-left: 2px dashed #b8a98f; padding: 1.4rem 1.4rem 0; }
+.pick { display: grid; grid-template-columns: 1fr 2.3rem minmax(7.5rem, auto) 2.3rem; align-items: center; min-height: 2.6rem; }
+.pick span { opacity: 0.72; }
+.pick b { text-align: center; font-weight: 600; font-size: 1.08rem; }
+.pick button { height: 2.3rem; border-radius: 3px; }
+.pick button:hover { background: rgb(128 110 85 / 0.25); }
+.pick i { display: inline-block; width: 0.6rem; height: 0.6rem; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.pick i.r { transform: rotate(-135deg); }
+.shared { margin-top: 1.1rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.shared .pick { grid-template-columns: 1fr 2.3rem 12rem 2.3rem; }
+.by-hand { display: flex; align-items: center; gap: 1.1rem; }
+.by-hand small { color: var(--soft); font-size: 1rem; line-height: 1.4; }
+.by-hand u { color: var(--text); text-decoration: none; }
+.by-hand button { margin-left: auto; padding: 0.55rem 1rem; border: 1px solid var(--line); border-radius: 4px; color: var(--soft); }
+.by-hand button:hover { color: var(--text); }
 .room-code { display: block; font: 800 4rem/1.1 'Saira C', sans-serif; letter-spacing: 0.08em; }
-.seats { list-style: none; display: flex; gap: 0.8rem; }
-.seats li { flex: 1; padding: 0.7rem 0.9rem; background: var(--card); color: var(--soft); border-left: 4px solid var(--line); }
-.seats li.on { color: var(--text); border-color: var(--c); }
-.go { padding: 1rem; background: var(--hot); color: #21110b; font-weight: 600; font-size: 1.25rem; border-radius: 4px; }
+.by-hand .room-code { font-size: 2.7rem; }
+.go { padding: 1rem; background: var(--hot); color: #21110b; font-weight: 600; font-size: 1.35rem; border-radius: 4px; }
 .go:hover { background: #e57b5c; }
-.page table { border-collapse: collapse; color: var(--soft); font-size: 0.98rem; }
-.page td { padding: 0.28rem 0.9rem 0.28rem 0; }
-.page td:last-child { width: 100%; }
-kbd { font: 600 0.9rem 'Saira S', sans-serif; color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 0.1rem 0.5rem; white-space: nowrap; }
+@media (max-width: 900px) { .hub.page { grid-template-columns: 1fr; } }
 .to-hub { position: absolute; left: 47%; bottom: 3.6rem; transform: translateX(-50%); z-index: 6; color: #ece7db; background: #2a2823; padding: 0.55rem 1.1rem; text-decoration: none; font-size: 0.95rem; }
 .to-hub:hover { color: #ece7db; }
 

@@ -18,6 +18,8 @@ const THEMES: Theme[] = [
 const FEATHERS = [
   { body: '#fbf7ee', shade: '#e4dccb', wing: '#2f2b33', beak: '#d2482f', cheek: '#f0b9a0' },
   { body: '#f6cdb4', shade: '#dfa98d', wing: '#6b3a4c', beak: '#c98a22', cheek: '#fbe6d8' },
+  { body: '#e9c469', shade: '#c99f3f', wing: '#4a3a2c', beak: '#b5472f', cheek: '#f7e3ae' },
+  { body: '#a9bdb4', shade: '#849b91', wing: '#2c3f40', beak: '#d07a2d', cheek: '#dfe8e0' },
 ];
 const GOOD: Record<Good, { name: string; color: string }> = { chop: { name: 'cho‘p', color: '#8a5a35' }, latta: { name: 'latta', color: '#c8553d' }, ip: { name: 'ip', color: '#3f7f86' } };
 
@@ -84,6 +86,11 @@ function music(s: Sound, level: () => number) {
 
 export default function create(ctx: GameCtx): GameHandle {
   const { root, pads, sound: S, players: count } = ctx;
+  let looks: Record<string, number> = {};
+  try {
+    looks = JSON.parse(localStorage.getItem('laylak-sozlama') ?? '{}') as Record<string, number>;
+  } catch { /* boshlang'ich patlar */ }
+  const coat = [FEATHERS[looks.r0 ?? 0], FEATHERS[looks.r1 ?? 1]];
   const cv = document.createElement('canvas');
   root.append(cv);
   const g = cv.getContext('2d')!;
@@ -172,7 +179,7 @@ export default function create(ctx: GameCtx): GameHandle {
     b.bubble = 0;
     sfx.uril();
     ctx.buzz(b.slot, [40, 40, 40]);
-    puff(b.x, b.y - 20, 10, [FEATHERS[b.slot].body, FEATHERS[b.slot].shade]);
+    puff(b.x, b.y - 20, 10, [coat[b.slot].body, coat[b.slot].shade]);
   }
   function bump(b: Bird, dir: number, f: Foe) {
     if (b.hurt > 0) return;
@@ -182,7 +189,7 @@ export default function create(ctx: GameCtx): GameHandle {
     b.ground = null;
     sfx.uril();
     ctx.buzz(b.slot, [60]);
-    puff(b.x, b.y - 24, 8, [FEATHERS[b.slot].body, FEATHERS[b.slot].wing]);
+    puff(b.x, b.y - 24, 8, [coat[b.slot].body, coat[b.slot].wing]);
     // Ikkita narsa tushib qoladi, uni qaytarib olsa bo'ladi
     for (let i = 0; i < 2; i++) {
       const k = (Object.keys(bag) as Good[]).filter((q) => bag[q] > 0)[0];
@@ -578,7 +585,7 @@ export default function create(ctx: GameCtx): GameHandle {
   };
 
   function drawBird(b: { x: number; y: number; face: number; phase: number; glide: boolean; vy: number; peck: number; squash: number; flap: number; ground: unknown; vx: number; spin: number; hurt: number; bubble: number }, who: number, scale = 1) {
-    const f = FEATHERS[who];
+    const f = coat[who];
     if (b.hurt > 0 && b.bubble <= 0 && Math.floor(clock * 14) % 3 === 0) return;
     g.save();
     g.translate(b.x, b.y);

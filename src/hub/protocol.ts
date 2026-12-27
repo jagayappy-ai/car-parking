@@ -35,9 +35,10 @@ export type ToPhone =
   | { t: 'bz'; to: string; p: number[] };
 
 /** i — telefon raqami (shu oyna uchun doimiy), k — buyruq tartibi: bir buyruq bir necha marta yuborilsa ham bir marta bajariladi */
+/** o — QR kodda yozilgan o'rin (1 yoki 2), bo'lmasa 0 */
 export type ToHost =
-  | { t: 'pad'; i: string; n: number; b: number; x: number; y: number; c: number[] }
-  | { t: 'cmd'; i: string; k: number; c: 'pause' | 'exit' | 'start' }
-  | { t: 'set'; i: string; k: number; id: string; d: number };
+  | { t: 'pad'; i: string; o?: number; n: number; b: number; x: number; y: number; c: number[] }
+  | { t: 'cmd'; i: string; o?: number; k: number; c: 'pause' | 'exit' | 'start' }
+  | { t: 'set'; i: string; o?: number; k: number; id: string; d: number };
 
 export const COLORS = ['#d9694a', '#5b9aa0'] as const;
