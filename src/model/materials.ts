@@ -76,7 +76,7 @@ export function applyPaint(m: MeshPhysicalMaterial, color: string, finish: Paint
       break;
     case 'chameleon':
       Object.assign(m, { metalness: 0.72, roughness: 0.27, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 1, iridescenceIOR: 1.75, envMapIntensity: 1.25 });
-      m.iridescenceThicknessRange = [180, 520];
+      Object.assign(m, { iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520 });
       break;
     case 'carbon':
       Object.assign(m, { metalness: 0.25, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.04 });

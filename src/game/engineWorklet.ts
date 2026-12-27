@@ -158,11 +158,11 @@ class EngineProcessor extends AudioWorkletProcessor {
       }
       if (c.tread) { this.tr += (this.speed / 3.6 / 0.085) * tau; if (this.tr > 6.2831853) this.tr -= 6.2831853; this.trl += (w - this.trl) * 0.08; x += (Math.sin(this.tr) * 0.05 + this.trl * (0.16 + 0.12 * Math.sin(this.tr))) * c.tread * Math.min(1, this.speed / 90); }
       // Balandlik tekisligi: rezonansga tushgan oborotda birdan baqirib yubormasin
-      this.lev += (x * x - this.lev) * 0.00012;
+      const ac = x - this.dcI + 0.995 * this.dcO;
+      this.dcI = x; this.dcO = ac;
+      this.lev += (ac * ac - this.lev) * 0.00012;
       const goal = (0.2 + 0.42 * thr + 0.16 * load) * (0.3 + 0.7 * this.on);
-      x *= Math.min(3.6, Math.max(0.45, goal / Math.sqrt(this.lev + 0.004)));
-      const y = x - this.dcI + 0.995 * this.dcO;
-      this.dcI = x; this.dcO = y;
+      const y = ac * Math.min(8, Math.max(0.45, goal / Math.sqrt(this.lev + 0.004)));
       out[i] = Number.isFinite(y) ? Math.max(-1.5, Math.min(1.5, y)) * c.level : 0;
       if (!Number.isFinite(y)) { for (const m of this.modes) { m.y1 = 0; m.y2 = 0; } this.nl = this.nb = this.dcO = this.env = this.lp = this.pl = 0; this.dl.fill(0); }
     }

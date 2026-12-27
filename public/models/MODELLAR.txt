@@ -1,3 +1,12 @@
-3D modellar (.glb) shu papkaga qo'yiladi, so'ng: npm run optimize
-bmw_m5_e60.glb  bmw_m5_f10.glb  bmw_m3_e92.glb  toyota_mark2.glb  toyota_chaser.glb  nissan_280sx.glb  ferrari.glb  lamborghini.glb  nexia.glb  cobalt.glb  s1000rr.glb
-Fayl bo'lmasa o'yin kod bilan yasalgan modelni ishlatadi. Eshik qismlari avtomatik ajratiladi (yoki nomi door/eshik bo'lsa shuni buradi).
+O'Z MODELINGIZNI QO'YISH
+1. .glb faylni shu papkaga <id>.glb nomi bilan qo'ying (masalan m3gtr.glb). O'yin avtomatik shuni ishlatadi.
+2. Og'ir faylni siqish: npm run optimize (asli original/ papkasida qoladi).
+Fayl bo'lmasa kod bilan yasalgan model chiqadi.
+
+IDLAR
+m3gtr m4gt3 m2g87 m8gte csl_hommage m3e30 m8wb i8 m6f13 m2f87 m1procar z4gt3 e38 m4f82 m3g80 m4g82chrome m8comp m2turbo m4g82 m3e46 m8gteblack m3 (E92) m5g90 m5e34 csl_e9 mhybrid x6
+m5 (E60) m5f10 mark2 chaser s13 ferrari lambo nexia cobalt s1000rr skyline
+
+O'Z OVOZINGIZNI QO'YISH: public/sounds/<id>/
+Fayl nomidagi son - oborot: 900.mp3, 3000.mp3, 6500.mp3 (bir tekis oborotda yozilgan bo'lsin).
+Son bo'lmasa: idle, low, mid, high so'zlari tushuniladi. mp3, ogg, wav, m4a bo'ladi.

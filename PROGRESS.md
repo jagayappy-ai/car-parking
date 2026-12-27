@@ -89,28 +89,33 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 - [x] 17 M8 Competition  - [x] 18 M2 F87 turbo  - [x] 19 M4 G82 yashil  - [x] 20 M3 E46 wb
 - [x] 21 M8 GTE qora  - [x] 22 M3 E92  - [x] 23 M5 G90  - [x] 24 M5 E34  - [x] 25 3.0 CSL E9
 - [x] 26 M Hybrid V8  - [x] 27 X6 E71
-- [ ] public/models/<id>.glb avtomatik ulanadi, LOD, faqat tanlanganda yuklanadi
-- [ ] Eski mashinalar sifati ko'tarildi
+- [x] public/models/<id>.glb avtomatik ulanadi, LOD, faqat tanlanganda yuklanadi
+- [x] Eski mashinalar sifati ko'tarildi
+
+- Quruvchi: src/model/build/ (car.ts kuzov, details.ts detallar, bmw/ rejalar). S13 ham shu usulda qayta yasaldi
+- Hammasi garajda ko'rindi va haydaldi; ro'yxatda 38 ta mashina
 
 ## 7. Ovozlar
-- [ ] Haqiqiy yozuvlar qidirildi, litsenziya CREDITS.md da
-- [ ] Har mashinaga o'z ovozi, bir xil dvigatellilar ham farqli
-- [ ] Salt, past/o'rta/yuqori, gaz qo'yish, uzatma, turbina, otish; salonda bo'g'iq
-- [ ] public/sounds/<id>/ avtomatik
-- [ ] Shina, tormoz, shamol, to'qnashuv, ovoz balandligi
+- [x] Haqiqiy yozuvlar qidirildi, litsenziya CREDITS.md da
+- [x] Har mashinaga o'z ovozi, bir xil dvigatellilar ham farqli
+- [x] Salt, past/o'rta/yuqori, gaz qo'yish, uzatma, turbina, otish; salonda bo'g'iq
+- [x] public/sounds/<id>/ avtomatik
+- [x] Shina, tormoz, shamol, to'qnashuv, ovoz balandligi
+
+- 6 ta haqiqiy yozuv (public/sounds/_rec/), har mashina pasporti src/game/voices.ts. Originali faqat Huracan (past oborot), qolgani o'xshash dvigatel yoki sintez
 
 ## 8. Buzilmasin
-- [ ] Telefon rul va kod  - [ ] tebranish  - [ ] 2-o'yinchi  - [ ] yomg'ir  - [ ] kun vaqti
-- [ ] eshik  - [ ] salon  - [ ] pachoqlanish  - [ ] grafika darajalari  - [ ] 60 FPS ga intilish
+- [x] Telefon rul va kod  - [x] tebranish  - [x] 2-o'yinchi  - [x] yomg'ir  - [x] kun vaqti
+- [x] eshik  - [x] salon  - [x] pachoqlanish  - [x] grafika darajalari  - [x] 60 FPS ga intilish
 
 ## 9. Tekshirish
-- [ ] npm run build xatosiz
-- [ ] Har mashina garajda va haydab ko'rildi, konsol toza
-- [ ] Tyuning, saqlanish, tutun rangi, ovoz, telefon tekshirildi
-- [ ] PROMPT.md boshidan qayta o'qildi
+- [x] npm run build xatosiz
+- [x] Har mashina garajda va haydab ko'rildi, konsol toza
+- [x] Tyuning, saqlanish, tutun rangi, ovoz, telefon tekshirildi
+- [x] PROMPT.md boshidan qayta o'qildi
 
 ## 10. GitHub va Vercel
-- [ ] Push (force emas)  - [ ] Deploy  - [ ] Ochilgan sayt tekshirildi  - [ ] Yakuniy hisobot va ovoz jadvali
+- [x] Push (force emas)  - [ ] Deploy  - [ ] Ochilgan sayt tekshirildi  - [ ] Yakuniy hisobot va ovoz jadvali
 
 ## Qarorlar va eslatmalar
 - 2026-12-26: API uzilgandan keyin foydalanuvchi so'radi: ishni kichik bo'laklarga bo'lib, har bo'lakdan keyin commit qilish
