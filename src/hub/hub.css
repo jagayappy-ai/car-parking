@@ -106,7 +106,7 @@ kbd { font: 600 0.9rem 'Saira S', sans-serif; color: var(--text); border: 1px so
 .phone-panel .rows button { height: 42px; background: #332b23; border-radius: 4px; }
 .phone-panel .rows i { display: inline-block; width: 11px; height: 11px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .phone-panel .rows i.r { transform: rotate(-135deg); }
-.phone-panel .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-panel .acts { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -16px; margin-top: auto; padding: 8px 0 12px; background: #1d1814; }
 .phone-panel .acts button { flex: 1 1 140px; padding: 14px; background: #332b23; border-radius: 5px; font-weight: 600; }
 .phone-panel .acts .main { background: var(--c); color: #1a120e; }
 .phone-panel button:active { filter: brightness(1.3); }

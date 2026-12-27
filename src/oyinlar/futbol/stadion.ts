@@ -23,11 +23,11 @@ const tex = (c: HTMLCanvasElement) => {
 function pitch(wet: boolean) {
   const W = 126, H = 86, k = 18;
   const [c, g] = canvas(W * k, H * k);
-  g.fillStyle = '#3b612d';
+  g.fillStyle = '#435f33';
   g.fillRect(0, 0, c.width, c.height);
   g.setTransform(k, 0, 0, k, (W / 2) * k, (H / 2) * k);
   const N = 18, w = (2 * L) / N;
-  for (let i = -1; i <= N; i++) (g.fillStyle = i % 2 ? '#4c7a39' : '#416c32'), g.fillRect(-L + i * w, -B - 2.5, w, 2 * B + 5);
+  for (let i = -1; i <= N; i++) (g.fillStyle = i % 2 ? '#56783f' : '#4a6a37'), g.fillRect(-L + i * w, -B - 2.5, w, 2 * B + 5);
   // Eskirgan joylar
   for (let i = 0; i < 900; i++) {
     const near = Math.random() < 0.35, x = near ? (Math.random() < 0.5 ? -1 : 1) * (L - Math.random() * 7) : (Math.random() * 2 - 1) * L, z = near ? (Math.random() - 0.5) * 11 : (Math.random() * 2 - 1) * B;
@@ -177,14 +177,14 @@ export function stadium(o: { time: Time; rain: boolean; colors: [string, string]
   sg.fillRect(0, 0, 8, 256);
   scene.background = tex(sc);
   scene.fog = new Fog(stops[1], 110, o.rain ? 210 : 330);
-  const sun = new DirectionalLight(night ? '#eef3ff' : o.rain ? '#dfe6ea' : '#fff1d8', night ? 2.6 : o.rain ? 1.5 : 3.1);
+  const sun = new DirectionalLight(night ? '#eef3ff' : o.rain ? '#dfe6ea' : '#fff1d8', night ? 3.4 : o.rain ? 1.5 : 3.1);
   sun.castShadow = !o.light;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 34, bottom: -34, near: 10, far: 150 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = night || o.rain ? 5 : 2.5;
-  scene.add(sun, sun.target, new HemisphereLight(night ? '#9fb4d6' : '#cfe2f2', '#4c6a3a', night ? 0.85 : 1.25), new AmbientLight('#ffffff', night ? 0.12 : 0.2));
+  scene.add(sun, sun.target, new HemisphereLight(night ? '#9fb4d6' : '#cfe2f2', '#4c6a3a', night ? 1.25 : 1.25), new AmbientLight('#ffffff', night ? 0.12 : 0.2));
   const from = night ? new Vector3(22, 62, 34) : new Vector3(-38, 58, 30);
 
   scene.add(pitch(o.rain), boards());

@@ -1,4 +1,12 @@
-# Drift o'yini
+# O'yinlar
+
+## Katalog
+
+Bosh sahifada (`/`) to'rtta o'yin: Bozor jangi, Laylak uyi, Vodiy Futbol va Drift. O'yin tanlanadi, telefon QR kod yoki 4 xonali kod bilan `/telefon` sahifasidan pult bo'lib ulanadi. Telefonsiz klaviatura: 1-o'yinchi WASD + F G H R T, 2-o'yinchi strelkalar + J K L I O.
+
+Katalog kodi `src/hub/`, yangi o'yinlar `src/oyinlar/` ichida. Yangi o'yin qo'shish: `src/hub/games.ts` ro'yxatiga yozuv va `GameFactory` moduli.
+
+## Drift
 
 Noutbuk — ekran, telefon — rul.
 

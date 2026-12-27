@@ -300,7 +300,7 @@ export default function create(ctx: GameCtx): GameHandle {
       case 'kubok': {
         const c = cup!, out = lostCup(), won = c.round >= 3;
         const list = c.rounds.map((r, i) => `${roundName[i]}\n` + r.map((g) => `${CLUBS[g.a].name} ${g.done ? `${g.sa}:${g.sb}${g.pen}` : '–'} ${CLUBS[g.b].name}`).join('\n')).join('\n\n');
-        return { title: won ? 'Kubok sizniki!' : out ? 'Kubok tugadi' : roundName[c.round], text: list, rows: won || out ? [] : [row('form', 'Sxemangiz', FORM_NAMES[S.fa]), row('len', 'Davomiylik', `${LEN[S.len]} daqiqa`)], buttons: won || out ? [{ id: 'bosh', label: 'Bosh menyu', main: true }] : [{ id: 'keyingi', label: 'Maydonga chiqish', main: true }, { id: 'bosh', label: 'Kubokni tashlash' }] };
+        return { title: won ? 'Kubok sizniki!' : out ? 'Kubok tugadi' : 'Vodiy kubogi', text: list, rows: won || out ? [] : [row('form', 'Sxemangiz', FORM_NAMES[S.fa]), row('len', 'Davomiylik', `${LEN[S.len]} daqiqa`)], buttons: won || out ? [{ id: 'bosh', label: 'Bosh menyu', main: true }] : [{ id: 'keyingi', label: 'Maydonga chiqish', main: true }, { id: 'bosh', label: 'Kubokni tashlash' }] };
       }
       case 'tanaffus': return { title: 'Tanaffus', text: scoreLine(), html: statsHtml(), rows: [], buttons: [{ id: 'ikkinchi', label: '2-bo‘limni boshlash', main: true }, { id: 'almash', label: 'Almashtirish va sxema' }] };
       case 'yakun': return { title: 'O‘yin tugadi', text: scoreLine(), html: statsHtml(), rows: [], buttons: mode === 'kubok' ? [{ id: 'jadval', label: 'Kubok jadvali', main: true }] : [{ id: 'yana', label: 'Yana o‘ynash', main: true }, { id: 'sozla', label: 'Jamoalarni almashtirish' }, { id: 'bosh', label: 'Bosh menyu' }] };
@@ -506,8 +506,8 @@ export default function create(ctx: GameCtx): GameHandle {
       look.set(d * L, 1.1, 0);
       fov += (30 - fov) * k;
     } else {
-      eye.set(focus.x * 0.88, close ? 14.5 : 20, focus.z * 0.5 + (close ? 33 : 42));
-      look.set(focus.x, 0, focus.z * 0.8 - 1.5);
+      eye.set(focus.x * 0.88, close ? 14.5 : 20, focus.z * 0.6 + (close ? 33 : 42));
+      look.set(focus.x, 0, focus.z * 0.96 - 1 + Math.max(0, focus.z) * 0.1);
       fov += ((close ? 21 : 25) - fov) * k;
     }
     cam.position.lerp(eye, m.pens || m.restart?.kind === 'penalty' ? Math.min(1, dt * 2) : Math.min(1, dt * 6));
