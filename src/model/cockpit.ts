@@ -67,7 +67,7 @@ function dial(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, 
   ctx.fill();
 }
 
-export function buildCockpit(spec: VehicleSpec, procedural: boolean): Cockpit | null {
+export function buildCockpit(spec: VehicleSpec, procedural: boolean, dash_ = true): Cockpit | null {
   if (spec.kind === 'bike') return null;
   const { eye, wheel: at } = cabinPoints(spec);
   const group = new Group();
@@ -105,7 +105,7 @@ export function buildCockpit(spec: VehicleSpec, procedural: boolean): Cockpit | 
   column.position.z = -0.17;
   mount.add(column);
 
-  if (procedural) {
+  if (procedural && dash_) {
     // Torpedo: old oyna ostida butun kenglik bo'ylab
     const half = spec.width / 2;
     const top = at[1] + 0.02;

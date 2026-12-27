@@ -1,5 +1,10 @@
 /** Mashinalar jadvali va tyuning sxemasi. Hisob-kitob (kuch, tezlanish, klass) — setup.ts da. */
-export type CarId = 'm5' | 'm5f10' | 'm3' | 'mark2' | 'chaser' | 's13' | 'ferrari' | 'lambo' | 'nexia' | 'cobalt' | 's1000rr' | 'skyline';
+import { BMW } from './bmw';
+
+export type CarId = BmwId | 'm5' | 'm5f10' | 'm3' | 'mark2' | 'chaser' | 's13' | 'ferrari' | 'lambo' | 'nexia' | 'cobalt' | 's1000rr' | 'skyline';
+export type BmwId =
+  | 'm3gtr' | 'm4gt3' | 'm2g87' | 'm8gte' | 'csl_hommage' | 'm3e30' | 'm8wb' | 'i8' | 'm6f13' | 'm2f87' | 'm1procar' | 'z4gt3' | 'e38' | 'm4f82' | 'm3g80' | 'm4g82chrome'
+  | 'm8comp' | 'm2turbo' | 'm4g82' | 'm3e46' | 'm8gteblack' | 'm5g90' | 'm5e34' | 'csl_e9' | 'mhybrid' | 'x6';
 export type Tires = 'normal' | 'sport' | 'slick' | 'drift' | 'offroad';
 export type Paint = 'metallic' | 'gloss' | 'matte' | 'satin' | 'chrome' | 'chameleon' | 'carbon';
 export type Gearbox = 'auto' | 'manual';
@@ -269,6 +274,8 @@ export const VEHICLES: VehicleSpec[] = [
     doors: [-0.13, 0.1], wing: [1.74, 0.855],
   },
 ];
+
+VEHICLES.unshift(...BMW);
 
 export const vehicleById = (id: CarId) => VEHICLES.find((v) => v.id === id) ?? VEHICLES[0];
 

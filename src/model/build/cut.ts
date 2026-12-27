@@ -11,7 +11,8 @@ export interface Soup {
 }
 
 export type Pt = [number, number];
-export type Project = (x: number, y: number, z: number) => Pt;
+/** u, v — uchning yoyilgan koordinatasi (soup.uv berilgan bo'lsa) */
+export type Project = (x: number, y: number, z: number, u: number, v: number) => Pt;
 
 const cross = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
@@ -165,7 +166,7 @@ export function cutSoup(soup: Soup, project: Project, polygon: Pt[], pick?: (x: 
   const { pos, nor, index } = soup;
   const flat = new Float64Array((pos.length / 3) * 2);
   for (let i = 0, k = 0; i < pos.length; i += 3, k += 2) {
-    const q = project(pos[i], pos[i + 1], pos[i + 2]);
+    const q = project(pos[i], pos[i + 1], pos[i + 2], soup.uv ? soup.uv[k] : 0, soup.uv ? soup.uv[k + 1] : 0);
     flat[k] = q[0];
     flat[k + 1] = q[1];
   }

@@ -260,12 +260,14 @@ uniform vec3 uShift;
 uniform vec4 uKey;
 uniform vec3 uKeyTo;
 uniform vec4 uHood;
+varying float vFace;
 vec4 liveryAt(vec3 p, vec3 n) {
+  if (vFace > 2.5) return vec4(0.0);
   vec3 a = abs(n);
   float u = (p.z + uBox.x) / (2.0 * uBox.x);
   float side = clamp(p.y / uBox.z, 0.004, 0.996);
   vec2 uv;
-  if (a.y > 0.62 && n.y > 0.0) uv = vec2(u, 0.25 + 0.25 * clamp((p.x + uBox.y) / (2.0 * uBox.y), 0.004, 0.996));
+  if (vFace > 0.5 ? vFace > 1.5 : a.y > 0.62 && n.y > 0.0) uv = vec2(u, 0.25 + 0.25 * clamp((p.x + uBox.y) / (2.0 * uBox.y), 0.004, 0.996));
   else if (a.z > a.x * 1.35 && a.z > 0.5) {
     float x = (p.x + uBox.y) / (2.0 * uBox.y);
     uv = n.z < 0.0 ? vec2(0.5 * (1.0 - x), 0.25 * side) : vec2(0.5 + 0.5 * x, 0.25 * side);
@@ -328,14 +330,14 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
     previous.call(m, shader, renderer);
     Object.assign(shader.uniforms, bound.get(m) ?? fallback(), o.paint ? m.userData.paint : undefined);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${o.mr ? 'attribute vec4 _mr;\nvarying vec2 vMR;\n' : ''}${DENT_VERTEX}`)
+      .replace('#include <common>', `#include <common>\n${o.mr ? 'attribute vec4 _mr;\nvarying vec2 vMR;\n' : ''}${o.paint ? 'attribute float _face;\nvarying float vFace;\n' : ''}${DENT_VERTEX}`)
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
         vec3 dentMove;
         float dentAmount;
         vObjN = objectNormal;
-        ${o.mr ? 'vMR = _mr.xy;' : ''}
+        ${o.mr ? 'vMR = _mr.xy;' : ''}${o.paint ? 'vFace = _face;' : ''}
         objectNormal = dentWarp(position, objectNormal, dentMove, dentAmount);
         if (uFlare.x + uFlare.y > 0.0) {
           float f0 = flareAt(position);
@@ -461,7 +463,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg10${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
+  m.customProgramCacheKey = () => `dmg13${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }

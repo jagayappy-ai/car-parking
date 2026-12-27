@@ -26,6 +26,8 @@ import { applyPaint, applyTint, createMaterials, type CarMaterials, type Materia
 import { Builder } from './build/mesh';
 import { Hull } from './hull';
 import { archKit, diffuserKit, frontKit, hoodKit, rearKit, sillKit, spoilerKit, tipsKit } from './kit';
+import { assemble, planCab } from './build/assemble';
+import { PLANS } from './build/plans';
 import { Livery, fontReady, type FactoryLivery } from './livery';
 import { baked, bakedCached, tessellated } from './tessellate';
 import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
@@ -455,6 +457,36 @@ function rawBase(glb: Group, spec: VehicleSpec, mats: CarMaterials): Base {
 // ------------------------------------------------------------------ 3) kod bilan yasalgan model
 
 function builtBase(spec: VehicleSpec, mats: CarMaterials): Base {
+  const plan = PLANS[spec.id];
+  if (plan) {
+    const { near, far, spoiler, doors: made } = assemble(spec, plan, mats);
+    const s = plan.shape;
+    const wheels: VisualWheel[] = [];
+    s.axles.forEach((d, i) => {
+      for (const left of [true, false]) {
+        const w = wheelNode(i === 0, left, new Vector3(((left ? -1 : 1) * plan.track[i]) / 2, s.radius, d - s.length / 2), s.radius, plan.tire[i]);
+        w.rimR = s.radius * (plan.rimScale ?? 0.72);
+        wheels.push(w);
+      }
+    });
+    const rolling = new Set<Object3D>();
+    wheels.forEach((w) => w.pivot.traverse((o) => rolling.add(o)));
+    const doors = made.map(({ group, side }) => {
+      const box = new Box3().setFromObject(group);
+      const pivot = new Group();
+      pivot.position.set((side < 0 ? box.min.x : box.max.x) * 0.95, plan.doorsUp ? box.max.y * 0.8 : 0, box.min.z + 0.02);
+      const shift = new Group();
+      shift.position.copy(pivot.position).negate();
+      shift.add(group);
+      pivot.add(shift);
+      near.add(pivot);
+      pivot.userData.up = plan.doorsUp;
+      return { pivot, side };
+    });
+    if (spoiler) near.add(spoiler);
+    const rim = plan.rim ? { color: new Color(plan.rim.color), metalness: plan.rim.metalness ?? 0.9, roughness: plan.rim.roughness ?? 0.25 } : RIM;
+    return { near, far, wheels, stock: new Map(), doors, rolling, steering: null, rim, rimMats: [], spoiler, livery: plan.livery ?? null, design: plan.wheel, tails: [mats.tail, mats.redglass], skins: [], deformable: true };
+  }
   const { root, wheels: made } = buildPlaceholder(spec, mats.paint, mats.tail, { caliper: mats.caliper });
   const rolling = new Set<Object3D>();
   const wheels = made.map((w) => {
@@ -676,6 +708,7 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
   const optimized = ((glb?.userData.driftOptimized as number | undefined) ?? 0) >= 2;
   const base = glb && optimized ? optimizedBase(glb, mats) : glb ? rawBase(glb, spec, mats) : builtBase(spec, mats);
   const { near, far, wheels, rolling } = base;
+  const plan = glb ? undefined : PLANS[spec.id];
 
   const root = new Group();
   const lod = new LOD();
@@ -723,7 +756,7 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
     near.add(rider);
     for (const mesh of meshesOf(rider)) mesh.castShadow = true;
   }
-  const cockpit = buildCockpit(spec, !glb);
+  const cockpit = buildCockpit(plan && !spec.cab ? { ...spec, cab: planCab(plan) } : spec, !glb, !plan);
   if (cockpit) near.add(cockpit.group);
 
   const u = createDamageUniforms();
@@ -738,7 +771,10 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
   const door = { target: 0, t: 0 };
   const openDoors = () => {
     const e = door.t * door.t * (3 - 2 * door.t);
-    for (const d of doors) d.pivot.rotation.y = d.side * swing * e;
+    for (const d of doors) {
+      if (d.pivot.userData.up) d.pivot.rotation.set(0.95 * e, d.side * 0.25 * e, d.side * 0.35 * e);
+      else d.pivot.rotation.y = d.side * swing * e;
+    }
   };
 
   // Nakleyka qatlami faqat kerak bo'lganda yaratiladi

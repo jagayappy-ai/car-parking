@@ -2,6 +2,7 @@
  * Uchburchaklarni yig'uvchi: har qo'shilgan qism o'z silliqlash guruhiga ega, normallar burchak bo'yicha
  * hisoblanadi (o'tkir qirra o'tkir qoladi). Oxirida har material uchun bitta mesh chiqadi.
  */
+import type { Soup } from './cut';
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, type Material } from 'three';
 
 export type V3 = [number, number, number];
@@ -89,6 +90,55 @@ export class Builder {
         b.mr.push(look.metal ?? 0.1, look.rough ?? 0.5, 0, 0);
       }
     }
+  }
+
+  private bucket(kind: string) {
+    let b = this.buckets.get(kind);
+    if (!b) this.buckets.set(kind, (b = { pos: [], nor: [], col: [], mr: [] }));
+    return b;
+  }
+
+  /** Normali tayyor to'r */
+  soup(kind: string, s: Soup, look: Look = {}) {
+    const b = this.bucket(kind);
+    paintColor.set(look.color ?? '#17181a');
+    for (const v of s.index) {
+      for (let c = 0; c < 3; c++) {
+        b.pos.push(s.pos[v * 3 + c]);
+        b.nor.push(s.nor[v * 3 + c]);
+      }
+      b.col.push(paintColor.r, paintColor.g, paintColor.b);
+      b.mr.push(look.metal ?? 0.1, look.rough ?? 0.5, 0, 0);
+    }
+  }
+
+  /** Hammasining chap tomondagi ko'zgu nusxasini qo'shadi; only — faqat nusxasi qoladi */
+  mirrored(only = false): Builder {
+    const out = new Builder();
+    for (const [kind, s] of this.buckets) {
+      const b = out.bucket(kind);
+      const put = (flip: boolean) => {
+        for (let i = 0; i < s.pos.length; i += 9) {
+          for (const k of flip ? [0, 6, 3] : [0, 3, 6]) {
+            const q = i + k, v = q / 3;
+            b.pos.push(flip ? -s.pos[q] : s.pos[q], s.pos[q + 1], s.pos[q + 2]);
+            b.nor.push(flip ? -s.nor[q] : s.nor[q], s.nor[q + 1], s.nor[q + 2]);
+            b.col.push(s.col[v * 3], s.col[v * 3 + 1], s.col[v * 3 + 2]);
+            b.mr.push(s.mr[v * 4], s.mr[v * 4 + 1], 0, 0);
+          }
+        }
+      };
+      if (!only) put(false);
+      put(true);
+    }
+    return out;
+  }
+  merge(o: Builder) {
+    for (const [kind, s] of o.buckets) {
+      const b = this.bucket(kind);
+      for (const k of ['pos', 'nor', 'col', 'mr'] as const) for (const v of s[k]) b[k].push(v);
+    }
+    return this;
   }
 
   /** Nuqtalar to'ri (qatorlar uzunligi teng) */
@@ -181,7 +231,10 @@ export class Builder {
         geo.setAttribute('color', new BufferAttribute(new Float32Array(b.col), 3));
         geo.setAttribute('_mr', new BufferAttribute(new Float32Array(b.mr), 4));
       }
-      const mesh = new Mesh(geo, mats[kind] ?? mats.plain);
+      // 'paint:side' va 'paint:top': bo'yoq bitta, nakleyka qaysi tomondan tushishi aniq belgilanadi
+      const [name, face] = kind.split(':');
+      if (face) geo.setAttribute('_face', new BufferAttribute(new Float32Array(b.pos.length / 3).fill(face === 'top' ? 2 : face === 'off' ? 3 : 1), 1));
+      const mesh = new Mesh(geo, mats[name] ?? mats.plain);
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       g.add(mesh);
