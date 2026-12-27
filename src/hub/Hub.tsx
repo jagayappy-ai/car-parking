@@ -1,6 +1,6 @@
 /** Katalog, o'yin sahifasi va o'yin ekrani (noutbuk tomoni). */
-import { type CSSProperties, QRCodeSVG } from 'qrcode.react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import './hub.css';
 import { CATEGORIES, GAMES, gameById, recentGames, remember, type Category, type Game, type GameHandle } from './games';
