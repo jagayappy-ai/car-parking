@@ -23,6 +23,9 @@ import { buildPlaceholder } from './placeholder';
 import { buildCockpit, type Cockpit } from './cockpit';
 import { makeCaliper, makeFarWheel, makeRollingWheel, type WheelShape } from './wheel';
 import { applyPaint, applyTint, createMaterials, type CarMaterials, type MaterialKind } from './materials';
+import { Builder } from './build/mesh';
+import { Hull } from './hull';
+import { archKit, diffuserKit, frontKit, hoodKit, rearKit, sillKit, spoilerKit, tipsKit } from './kit';
 import { Livery, fontReady, type FactoryLivery } from './livery';
 import { baked, bakedCached, tessellated } from './tessellate';
 import { bindDamage, createDamageUniforms, patch, setCrushLimits, type DamageUniforms, type PaintUniforms } from './patch';
@@ -577,6 +580,52 @@ function splitDoors(root: Group, spec: VehicleSpec, skip: Set<Object3D>): Visual
   return [...doors.values()].map((pivot) => ({ pivot, side: pivot.userData.side as number }));
 }
 
+/** Zavod qanotini kuzovdan ajratadi (uchlar umumiy, faqat indeks alohida): boshqa spoyler tanlansa yashiriladi. */
+function splitWing(root: Object3D, [zMin, yMin]: [number, number], skip: Set<Object3D>) {
+  const parts: Mesh[] = [];
+  root.updateMatrixWorld(true);
+  const rel = new Matrix4();
+  const inverse = new Matrix4().copy(root.matrixWorld).invert();
+  const v = new Vector3();
+  for (const mesh of meshesOf(root)) {
+    const index = mesh.geometry.index;
+    if (skip.has(mesh) || !index || Array.isArray(mesh.material)) continue;
+    rel.multiplyMatrices(inverse, mesh.matrixWorld);
+    const p = mesh.geometry.attributes.position;
+    const inside = new Uint8Array(p.count), behind = new Uint8Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(rel);
+      // 1 — qanot hududida, 4 — aniq kuzovdan baland; 0 — boshqa joyda
+      inside[i] = v.z <= zMin ? 0 : v.y > yMin + 0.05 ? 4 : v.y > yMin ? 1 : 0;
+      behind[i] = v.z > zMin ? 1 : 0;
+    }
+    const keep = new Uint32Array(index.count), take = new Uint32Array(index.count);
+    let a = 0, b = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (behind[t[0]] && behind[t[1]] && behind[t[2]] && (inside[t[0]] + inside[t[1]] + inside[t[2]] >= 4 || (inside[t[0]] && inside[t[1]] && inside[t[2]]))) for (const q of t) take[b++] = q;
+      else for (const q of t) keep[a++] = q;
+    }
+    if (!b) continue;
+    const with_ = (list: Uint32Array) => {
+      const g = new BufferGeometry();
+      for (const [name, attr] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attr);
+      g.setIndex(new BufferAttribute(list, 1));
+      return g;
+    };
+    const part = new Mesh(with_(take.slice(0, b)), mesh.material);
+    part.castShadow = mesh.castShadow;
+    part.receiveShadow = mesh.receiveShadow;
+    part.position.copy(mesh.position);
+    part.quaternion.copy(mesh.quaternion);
+    part.scale.copy(mesh.scale);
+    mesh.geometry = with_(keep.slice(0, a));
+    mesh.parent!.add(part);
+    parts.push(part);
+  }
+  return parts;
+}
+
 /**
  * Ezilish shaderi uchlarning kuzov koordinatasida (metrda) turishini talab qiladi: siqilgan (Int16) va siljitilgan
  * qismlar shu koordinataga o'tkaziladi. Katta tekis panellar silliq ezilishi uchun to'ri zichlashtiriladi.
@@ -652,6 +701,11 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
       }
     } else refineBody(near, rolling, dense);
   }
+  const wingParts: Object3D[] = base.spoiler ? [base.spoiler] : [];
+  if (Array.isArray(spec.wing) && glb && optimized) {
+    wingParts.push(...splitWing(near, spec.wing, rolling));
+    if (far) wingParts.push(...splitWing(far, spec.wing, new Set()));
+  }
   const doors = base.doors ?? splitDoors(near, spec, rolling);
   lod.addLevel(near, 0);
   if (far) {
@@ -673,7 +727,7 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
   if (cockpit) near.add(cockpit.group);
 
   const u = createDamageUniforms();
-  bindDamage(root, u);
+  bindDamage(root, u, Object.values(mats));
   const axle = (front: boolean) => {
     const list = wheels.filter((w) => w.front === front);
     return list.length ? list.reduce((s, w) => s + w.pivot.position.z, 0) / list.length : ((front ? -1 : 1) * spec.wheelbase) / 2;
@@ -703,6 +757,38 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
       if (livery) c.uLivery.value = livery.texture;
     }
     livery?.set(t.decals);
+  };
+
+  // Tyuning qismlari: kuzov konturi faqat birinchi marta kerak bo'lganda o'lchanadi
+  let hull: Hull | null = null;
+  const body = () => (hull ??= new Hull(near, new Set([...rolling, ...(cockpit ? [cockpit.group, ...meshesOf(cockpit.group)] : []), ...wingParts.flatMap((o) => meshesOf(o))]), { length: spec.length, width: spec.width, height: spec.height, axleF: axle(true), axleR: axle(false), radius: wheels[0]?.radius ?? spec.wheelRadius }));
+  const kits = new Map<string, Group>();
+  const kit = (key: string, on: boolean, make: (b: Builder, h: Hull) => void) => {
+    const old = kits.get(key);
+    if (old) {
+      old.removeFromParent();
+      for (const m of meshesOf(old)) m.geometry.dispose();
+      kits.delete(key);
+    }
+    if (!on || spec.kind === 'bike') return;
+    const b = new Builder();
+    make(b, body());
+    const g = b.build(mats as unknown as Record<string, Material>);
+    g.traverse((o) => (o.userData.kit = true));
+    root.add(g);
+    kits.set(key, g);
+  };
+  const fitKits = (t: Tuning) => {
+    for (const [key, make] of [['front', frontKit], ['rear', rearKit], ['sills', sillKit], ['hood', hoodKit], ['arches', archKit], ['diffuser', diffuserKit]] as const) {
+      if (changed(t, key)) kit(key, t[key] !== 'stock', (b, h) => make(b, h, t[key]));
+    }
+    if (changed(t, 'spoiler')) kit('spoiler', t.spoiler !== 'stock' && t.spoiler !== 'none', (b, h) => spoilerKit(b, h, t.spoiler));
+    if (changed(t, 'tips')) kit('tips', t.tips !== 'stock', (b, h) => tipsKit(b, h, t.tips));
+    if (changed(t, 'arches') && spec.kind === 'car') u.uFlare.value.set(t.arches === 'a' ? 0.05 : 0, t.arches === 'a' ? 0.055 : 0, spec.width / 2, 0);
+    if (changed(t, 'hood') && spec.kind === 'car') {
+      const zone = t.hood === 'c' ? body().hood() : null;
+      for (const c of coats) c.uHood.value.set(zone?.start ?? 0, zone?.end ?? 0, zone?.half ?? 0, zone ? 1 : 0);
+    }
   };
 
   let last: Tuning | null = null;
@@ -743,7 +829,8 @@ function createVisual(spec: VehicleSpec, glb: Group | null, tune: Tuning): Visua
       }
       if (changed(t, 'rims', 'rimSize', 'rimWidth', 'rimDepth', 'tires', 'profile', 'tireText', 'tireTextColor', 'arches', 'camber')) fitWheels(t);
       if (changed(t, 'decals')) dress(t);
-      if (base.spoiler && changed(t, 'spoiler')) base.spoiler.visible = t.spoiler === 'stock';
+      fitKits(t);
+      if (changed(t, 'spoiler')) for (const o of wingParts) o.visible = t.spoiler === 'stock';
       last = t;
     },
     setBrake(on) {

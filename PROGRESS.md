@@ -68,16 +68,18 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 - Shaderlar orqa fonda yig'iladi: o'yin boshlanishi 19 s dan 3.5 s ga tushdi, o'rta grafikada 51-57 FPS
 
 ## 5. Tyuning
-- [ ] Disk 12+ xil, rang, o'lcham, kenglik, chuqurlik
-- [ ] Ballon 5 xil, profil, yon yozuv
-- [ ] Old/orqa bamper, porog, kapot, arka: 3+ xil
-- [ ] Spoyler, GT qanot, ducktail, diffuzor, glushitel
-- [ ] Rang: metallik, matoviy, xrom, xameleon, karbon
-- [ ] Nakleykalar: chiziq, raqam, to'plam, matn, rasm; joy, o'lcham, burchak, rang
-- [ ] Oyna qoraligi, fara rangi, balandlik, qiyalik
-- [ ] Texnik slayderlar (fizikaga ta'sir qiladi)
-- [ ] Drift tutuni: rang, quyuqlik, kattalik, garajda ko'rish
-- [ ] Har mashinaga alohida saqlanadi, "Zavod holatiga qaytarish"
+- [x] Disk 12+ xil, rang, o'lcham, kenglik, chuqurlik
+- [x] Ballon 5 xil, profil, yon yozuv
+- [x] Old/orqa bamper, porog, kapot, arka: 3+ xil
+- [x] Spoyler, GT qanot, ducktail, diffuzor, glushitel
+- [x] Rang: metallik, matoviy, xrom, xameleon, karbon
+- [x] Nakleykalar: chiziq, raqam, to'plam, matn, rasm; joy, o'lcham, burchak, rang
+- [x] Oyna qoraligi, fara rangi, balandlik, qiyalik
+- [x] Texnik slayderlar (fizikaga ta'sir qiladi)
+- [x] Drift tutuni: rang, quyuqlik, kattalik, garajda ko'rish
+- [x] Har mashinaga alohida saqlanadi, "Zavod holatiga qaytarish"
+- Kuzov qismlari src/model/kit.ts da, har mashinaning o'z konturiga moslashadi (src/model/hull.ts). Nakleyka: src/model/livery.ts
+- Huracan, Chaser, Skyline zavod qanoti yechiladi. Garajda sinaldi: ko'rinadi, sahifa yangilansa saqlanadi, zavod holatiga qaytadi
 
 ## 3. 27 ta yangi mashina
 - [ ] 1 M3 GTR E46 (avval shu, 3 marta solishtirib tuzatish)

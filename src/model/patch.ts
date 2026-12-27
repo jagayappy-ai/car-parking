@@ -37,6 +37,8 @@ export const createDamageUniforms = () => ({
   uLimit: { value: new Vector4(0.2, 0.2, 0.16, 0.09) },
   /** old o'q z, orqa o'q z, g'ildirak radiusi, kuzov balandligi */
   uAxle: { value: new Vector4(-1.4, 1.4, 0.34, 1.4) },
+  /** Silliq arka kengaytmasi: old, orqa (metr), yarim kenglik */
+  uFlare: { value: new Vector4(0, 0, 0.9, 0) },
   uRain: wetUniform,
   uTime: { value: 0 },
 });
@@ -55,7 +57,8 @@ const fallback = () => (common ??= createDamageUniforms());
 
 const bound = new WeakMap<Material, DamageUniforms>();
 /** Modelning barcha materiallari ezilish ma'lumotini faqat shu modelning o'zidan oladi (ikki mashina bir-biriga ta'sir qilmasin). */
-export function bindDamage(root: Object3D, u: DamageUniforms) {
+export function bindDamage(root: Object3D, u: DamageUniforms, extra: Material[] = []) {
+  for (const m of extra) bound.set(m, u);
   root.traverse((o) => {
     const mat = (o as Mesh).material as Material | Material[] | undefined;
     if (!mat) return;
@@ -178,9 +181,18 @@ uniform vec4 uDentP[8];
 uniform vec4 uDentD[8];
 uniform vec4 uLimit;
 uniform vec4 uAxle;
+uniform vec4 uFlare;
 varying vec3 vObj;
 varying vec3 vObjN;
 varying float vDent;
+// Arka atrofidagi kuzov tashqariga silliq bo'rtadi
+float flareAt(vec3 p) {
+  vec2 q = p.zy - vec2(p.z < 0.0 ? uAxle.x : uAxle.y, uAxle.z);
+  float r = length(q) / uAxle.z;
+  float up = 1.0 - smoothstep(1.02, 1.72, r);
+  float in0 = smoothstep(uFlare.z * 0.62, uFlare.z * 0.86, abs(p.x));
+  return (p.z < 0.0 ? uFlare.x : uFlare.y) * up * up * (3.0 - 2.0 * up) * in0;
+}
 vec3 dentWarp(vec3 p, vec3 n, out vec3 moved, out float amount) {
   vec3 total = vec3(0.0);
   vec3 grad = vec3(0.0);
@@ -247,6 +259,7 @@ uniform float uFinish;
 uniform vec3 uShift;
 uniform vec4 uKey;
 uniform vec3 uKeyTo;
+uniform vec4 uHood;
 vec4 liveryAt(vec3 p, vec3 n) {
   vec3 a = abs(n);
   float u = (p.z + uBox.x) / (2.0 * uBox.x);
@@ -290,6 +303,8 @@ export const createPaintUniforms = () => ({
   /** Teksturali kuzovda almashtiriladigan zavod rangi (w — yoqilgan) */
   uKey: { value: new Vector4(0, 0, 0, 0) },
   uKeyTo: { value: new Color('#ffffff') },
+  /** Karbon kapot hududi: z boshi, z oxiri, yarim kenglik, yoqilgan */
+  uHood: { value: new Vector4(0, 0, 0, 0) },
 });
 export type PaintUniforms = ReturnType<typeof createPaintUniforms>;
 
@@ -321,7 +336,14 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         float dentAmount;
         vObjN = objectNormal;
         ${o.mr ? 'vMR = _mr.xy;' : ''}
-        objectNormal = dentWarp(position, objectNormal, dentMove, dentAmount);`,
+        objectNormal = dentWarp(position, objectNormal, dentMove, dentAmount);
+        if (uFlare.x + uFlare.y > 0.0) {
+          float f0 = flareAt(position);
+          float sx = sign(position.x);
+          dentMove.x += sx * f0;
+          vec3 gf = vec3(0.0, flareAt(position + vec3(0.0, 0.01, 0.0)) - f0, flareAt(position + vec3(0.0, 0.0, 0.01)) - f0) * 100.0;
+          objectNormal = normalize(objectNormal - gf * sx * objectNormal.x);
+        }`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -357,15 +379,16 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         #endif
         vec3 vn = normalize(vNormal);
         float facing = abs(dot(vn, normalize(vViewPosition)));
-        if (uFinish > 0.5 && uFinish < 1.5) diffuseColor.rgb = mix(uShift, diffuseColor.rgb, smoothstep(0.18, 0.86, facing));
-        else if (uFinish > 1.5 && uFinish < 2.5) {
+        bool bonnet = uHood.w > 0.5 && vObjN.y > 0.35 && vObj.z > uHood.x && vObj.z < uHood.y && abs(vObj.x) < uHood.z * mix(0.86, 1.0, smoothstep(uHood.x, uHood.y, vObj.z));
+        if (uFinish > 0.5 && uFinish < 1.5 && !bonnet) diffuseColor.rgb = mix(uShift, diffuseColor.rgb, smoothstep(0.18, 0.86, facing));
+        else if (bonnet || (uFinish > 1.5 && uFinish < 2.5)) {
           vec3 an = abs(vObjN);
           vec2 cp = an.y > max(an.x, an.z) ? vObj.xz : an.x > an.z ? vObj.zy : vObj.xy;
           float dir;
           float weave = carbonWeave(cp, dir);
           float fade = 1.0 - smoothstep(0.004, 0.012, length(fwidth(cp)));
           float sheen = mix(0.55, 1.0, abs(dir - pow(facing, 1.6)));
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.03 + 0.018, diffuseColor.rgb * 0.05 + 0.05, mix(0.45, weave * sheen, fade));
+          diffuseColor.rgb = mix((bonnet ? vec3(0.05) : diffuseColor.rgb) * 0.03 + 0.018, (bonnet ? vec3(0.05) : diffuseColor.rgb) * 0.05 + 0.05, mix(0.45, weave * sheen, fade));
         }
         if (uLiveryOn > 0.5) {
           vec4 lv = liveryAt(vObj, normalize(vObjN));
@@ -438,7 +461,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg9${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
+  m.customProgramCacheKey = () => `dmg10${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }

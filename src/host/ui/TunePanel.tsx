@@ -122,9 +122,9 @@ const LOOKS: Tab[] = [
   },
   {
     id: 'back', name: 'Orqa', focus: 'wing',
-    body: (t, set) => (
+    body: (t, set, spec) => (
       <>
-        <Pick<SpoilerId> label="Spoyler va qanot" value={t.spoiler} cols={3} options={list(SPOILERS)} onChange={(spoiler) => set({ spoiler })} />
+        <Pick<SpoilerId> label="Spoyler va qanot" value={t.spoiler} cols={3} options={list(SPOILERS).filter(([id]) => id !== 'none' || spec.wing)} onChange={(spoiler) => set({ spoiler })} />
         {kit('diffuser', t, set, 'rear')}
         <Pick<TipsId> label="Glushitel uchlari" value={t.tips} cols={3} options={list(TIPS)} onChange={(tips) => set({ tips })} />
       </>

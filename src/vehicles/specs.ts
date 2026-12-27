@@ -141,6 +141,8 @@ export interface VehicleSpec {
   /** Haydovchi ko'zi va rul markazi [x, y, z] — GLB uchun qo'lda aniqlanishi mumkin */
   cab?: { eye: [number, number, number]; wheel: [number, number, number] };
   turbo?: boolean;
+  /** Zavod qanoti yechiladi: modeldagi hududi [z dan orqada, y dan yuqorida] yoki alohida tugun (true) */
+  wing?: [z: number, y: number] | true;
   /** Elektromotor yordami (gibrid): ovozda g'uvillash, sekinda jim */
   electric?: boolean;
 }
@@ -194,7 +196,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'RWD', topSpeed: 250, cylinders: 6,
     length: 4.69, width: 1.76, height: 1.32, wheelbase: 2.655, axleZ: -1.428, track: 1.48, wheelRadius: 0.313, wheelWidth: 0.26,
     frontWeight: 0.54, comHeight: 0.5, cdA: 0.66, downforce: 0.08, grip: 1.04, springHz: 1.75, color: '#1d2024',
-    doors: [-0.185, 0.02, 0.2],
+    doors: [-0.185, 0.02, 0.2], wing: [1.95, 0.945],
   },
   {
     id: 's13', brand: 'Nissan', model: '180SX S13', name: 'Nissan 180SX S13', engine: 'SR20DET R4 2.0 turbo', kind: 'car', style: 'coupe',
@@ -224,7 +226,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'AWD', topSpeed: 325, cylinders: 10,
     length: 4.549, width: 2.07, height: 1.1, wheelbase: 2.612, axleZ: -1.183, track: 1.81, wheelRadius: 0.33, wheelWidth: 0.325,
     frontWeight: 0.43, comHeight: 0.41, cdA: 0.68, downforce: 0.85, grip: 1.25, springHz: 2.3, color: '#c7a11b',
-    doors: [-0.16, 0.13],
+    doors: [-0.16, 0.13], wing: [1.86, 0.86],
   },
   {
     id: 'nexia', brand: 'Daewoo', model: 'Nexia 2', name: 'Daewoo Nexia 2', engine: 'R4 1.5 16V', kind: 'car', style: 'compact',
@@ -264,7 +266,7 @@ export const VEHICLES: VehicleSpec[] = [
     drive: 'RWD', topSpeed: 300, cylinders: 6,
     length: 4.6, width: 1.9, height: 1.2, wheelbase: 2.631, axleZ: -1.356, track: 1.57, wheelRadius: 0.349, wheelWidth: 0.36,
     frontWeight: 0.5, comHeight: 0.4, cdA: 0.78, downforce: 1.6, grip: 1.42, springHz: 2.6, color: '#1c2f8f',
-    doors: [-0.13, 0.1],
+    doors: [-0.13, 0.1], wing: [1.74, 0.855],
   },
 ];
 

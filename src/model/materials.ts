@@ -18,12 +18,18 @@ export interface CarMaterials {
   tire: MeshStandardMaterial;
   disc: MeshStandardMaterial;
   caliper: MeshStandardMaterial;
+  /** Karbon qismlar (tyuning lablari, qanot) */
+  carbon: MeshPhysicalMaterial;
 }
 
 export type MaterialKind = keyof CarMaterials;
 
 export function createMaterials(): CarMaterials {
+  const carbon = patch(new MeshPhysicalMaterial({ side: DoubleSide }), { paint: true });
+  applyPaint(carbon, '#3a3c40', 'carbon');
+  Object.assign(carbon, { roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 0.8 });
   return {
+    carbon,
     paint: patch(new MeshPhysicalMaterial({ side: DoubleSide, envMapIntensity: 1.15 }), { paint: true }),
     plain: patch(new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: DoubleSide }), { mr: true }),
     glass: patch(
