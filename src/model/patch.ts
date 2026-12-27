@@ -273,7 +273,9 @@ vec4 liveryAt(vec3 p, vec3 n) {
     uv = n.z < 0.0 ? vec2(0.5 * (1.0 - x), 0.25 * side) : vec2(0.5 + 0.5 * x, 0.25 * side);
   } else uv = p.x < 0.0 ? vec2(u, 0.5 + 0.25 * side) : vec2(1.0 - u, 0.75 + 0.25 * side);
   if (uv.x < 0.0 || uv.x > 1.0) return vec4(0.0);
-  return texture2D(uLivery, uv);
+  // Tomonlar chegarasida uv sakraydi: mip darajasi uv dan emas, sirt nuqtasidan hisoblanadi
+  float px = max(length(dFdx(p)), length(dFdy(p))) * 1024.0 / uBox.x;
+  return textureLod(uLivery, uv, max(0.0, log2(max(px, 0.0001)) - 0.7));
 }
 float carbonWeave(vec2 p, out float dir) {
   p /= 0.011;
@@ -463,7 +465,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg14${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
+  m.customProgramCacheKey = () => `dmg15${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }

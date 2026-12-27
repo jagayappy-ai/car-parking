@@ -209,7 +209,7 @@ export const VEHICLES: VehicleSpec[] = [
     torque: [[1000, 120], [2000, 190], [3000, 250], [4000, 275], [5000, 270], [6000, 240], [7000, 200], [7200, 180]],
     idle: 850, redline: 7200, gears: [3.32, 1.9, 1.31, 1.0, 0.76], reverse: 3.38, final: 4.36, shiftTime: 0.14,
     drive: 'RWD', topSpeed: 235, cylinders: 4,
-    length: 4.52, width: 1.69, height: 1.29, wheelbase: 2.43, track: 1.46, wheelRadius: 0.303, wheelWidth: 0.205,
+    length: 4.52, width: 1.71, height: 1.29, wheelbase: 2.475, axleZ: -1.32, track: 1.5, wing: true, wheelRadius: 0.303, wheelWidth: 0.205,
     frontWeight: 0.55, comHeight: 0.46, cdA: 0.62, downforce: 0.04, grip: 1.04, springHz: 1.85, color: '#c9c8c2',
     doors: [-0.18, 0.1],
   },

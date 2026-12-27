@@ -81,6 +81,7 @@ export interface Dress {
   /** C ustun qalinligi */
   quarter?: number;
   noBoot?: boolean;
+  noBadge?: boolean;
   badge?: number;
   plate?: number | null;
   glassTop?: number;
@@ -115,9 +116,9 @@ export function dress(c: CarBody, o: Dress) {
     else c.deckLine([[0, 0.09], [0.3, 0.11], [s.half[0][1] * 0.8, 0.34], [s.half[0][1] * 0.87, 0.7], [s.half[0][1] * 0.88, cab.front[0] + 0.05]], 0.006, C.gap);
     c.deckLine([[s.half[0][1] * 0.76, cab.rear[0] - 0.12], [s.half[0][1] * 0.78, s.length - 0.4], [s.half[0][1] * 0.76, s.length - 0.05]], 0.006, C.gap);
   }
-  roundel(c.solo, [0, c.deckAt(0, 0.11) + 0.002, c.z0 + 0.105], [0, 0.75, -0.6], 0.038);
+  if (!o.noBadge) roundel(c.solo, [0, c.deckAt(0, 0.11) + 0.002, c.z0 + 0.105], [0, 0.75, -0.6], 0.038);
   const ty = o.badge ?? c.deckAt(0, s.length - 0.05) - 0.09;
-  roundel(c.solo, [0, ty, c.at(c.total, ty).p[2] + 0.004], [0, 0.1, 1], 0.036);
+  if (!o.noBadge) roundel(c.solo, [0, ty, c.at(c.total, ty).p[2] + 0.004], [0, 0.1, 1], 0.036);
   if (o.plate !== null) plate(c, o.plate ?? 0.53);
   if (o.roof) c.roofKind = o.roof;
   cabinInside(c, { race: o.race, rear: !o.race, seat: o.seat });
