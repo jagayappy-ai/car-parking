@@ -184,7 +184,7 @@ export function archCut(c: CarBody, o: { lip?: number; front?: boolean; rear?: b
     const r = c.cutShell(poly);
     c.recess(r, [-1, 0, 0], o.lip ?? 0.03, null, C.black);
     const X = Math.max(...c.cols.map((q) => q.x)) - 0.03 + s.flares[i].out;
-    const ring = (x: number, rr: number) => Array.from({ length: 23 }, (_, k): V3 => { const t = lerp(-0.42, Math.PI + 0.42, k / 22); return [x, Math.max(0.09, cy + Math.sin(t) * rr), c.z0 + a + Math.cos(t) * rr]; });
+    const ring = (x: number, rr: number) => Array.from({ length: 23 }, (_, k): V3 => { const t = lerp(-0.42, Math.PI + 0.42, k / 22); const d = a + Math.cos(t) * rr; return [x, Math.min(c.deckAt(x, d) - 0.03, Math.max(s.radius * 0.27, cy + Math.sin(t) * rr)), c.z0 + d]; });
     c.b.grid('plain', [ring(X, R + 0.004), ring(X - 0.42, R + 0.004)], C.hole);
     c.b.grid('plain', [ring(X - 0.42, R + 0.004), ring(X - 0.42, 0.02)], C.hole);
   });
@@ -231,7 +231,8 @@ export function cabinInside(c: CarBody, o: { race?: boolean; rear?: boolean; sea
   const mid = Math.max(...s.half.map((h) => h[1]));
   const dF = cab.front[0], dR = cab.rear[0];
   const beltY = c.deckAt(mid * 0.9, (dF + dR) / 2);
-  const wide = mid - 0.1;
+  // Kabinasi kuzovdan tor bo'lsa (prototip), ichki qismlar kabinaga sig'adi
+  const wide = Math.min(mid - 0.1, Math.max(...cab.belt.map((q) => q[1])) - 0.05);
   const z = (d: number) => z0 + d;
   const slab = (x0: number, x1: number, y0: number, y1: number, d0: number, d1: number, look: Look) => c.solo.box('plain', [(x0 + x1) / 2, (y0 + y1) / 2, z((d0 + d1) / 2)], [x1 - x0, y1 - y0, d1 - d0], look);
   const [a0, a1] = s.axles;

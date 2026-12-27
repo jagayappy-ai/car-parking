@@ -618,6 +618,7 @@ export class CarBody {
   }
 
   roofKind = 'paint:top';
+  cabinKind = 'paint:side';
   glasses: { soup: Soup; kind: string }[] = [];
   glass(r: Region, kind = 'glass') {
     this.glasses.push({ soup: r.soup, kind });
@@ -635,7 +636,7 @@ export class CarBody {
     for (let i = 14; i >= 0; i--) { const a = (i / 14) * (Math.PI / 2); hole.push([Math.max(-0.01, belt(cab.rear[1]) * Math.sin(a) ** (2 / n1) - 0.012) - (i ? 0 : 0.02), cab.rear[0] - 0.02 + (cab.rear[1] - cab.rear[0]) * (1 - Math.cos(a))]); }
     this.cutDeck(hole);
     this.place(this.shell, 'paint:side');
-    this.place(this.cabin, 'paint:side');
+    this.place(this.cabin, this.cabinKind, { color: '#08090a', metal: 0.2, rough: 0.12 });
     this.b.soup('paint:top', this.deckSoup);
     this.b.soup(this.roofKind, this.roof);
     for (const g of this.glasses) this.place(g.soup, g.kind);

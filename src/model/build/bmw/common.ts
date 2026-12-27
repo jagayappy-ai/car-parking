@@ -100,8 +100,8 @@ export function dress(c: CarBody, o: Dress) {
   if (s.arch[0]) archCut(c, { lip: o.archLip });
   const ax = s.axles[1] - s.arch[1];
   const hy = o.handle ?? belt - 0.13;
-  door(c, [[df, belt - 0.05], [df - 0.02, 0.5], [df + 0.01, low], [db - (o.four ? 0.02 : 0.14), low], [db - (o.four ? 0.01 : 0.03), low + 0.2], [db, belt - 0.2], [db - 0.01, belt], [db - 0.09, T], [cab.front[3] + 0.05, T], [A(0)[0] - 0.05, belt + 0.004]], [db - 0.18, hy]);
-  if (o.four) door(c, [[db, low], [ax - 0.06, low], [ax - 0.02, low + 0.12], [ax + 0.1, 0.62], [ax + 0.2, belt - 0.08], [Q(0)[0] - 0.02, belt + 0.01], [Q(1)[0] + 0.02, T], [db - 0.075, T], [db + 0.005, belt]], [ax + 0.02, hy + 0.01]);
+  door(c, [[df, belt - 0.05], [df - 0.02, low + 0.27], [df + 0.01, low], [db - (o.four ? 0.02 : 0.14), low], [db - (o.four ? 0.01 : 0.03), low + 0.2], [db, belt - 0.2], [db - 0.01, belt], [db - 0.09, T], [cab.front[3] + 0.05, T], [A(0)[0] - 0.05, belt + 0.004]], [db - 0.18, hy]);
+  if (o.four) door(c, [[db, low], [ax - 0.06, low], [ax - 0.02, low + 0.12], [ax + 0.1, low + 0.38], [ax + 0.2, belt - 0.08], [Q(0)[0] - 0.02, belt + 0.01], [Q(1)[0] + 0.02, T], [db - 0.075, T], [db + 0.005, belt]], [ax + 0.02, hy + 0.01]);
   const q = o.quarter ?? 0.12;
   sideGlass(c, rounded([A(0, 0.08), A(0.45, 0.075), A(1, 0.06), [mid, topY(mid) - 0.046], Q(1, 0.02), Q(0.6, q * 0.75), Q(0.14, q), Q(-0.02, q + 0.05), [mid, belt + 0.02]], [0.02, 0.2, 0.08, 0.2, 0.12, 0.1, 0.03, 0.05, 0.2]), {
     trim: o.trim, pillars: o.four ? [[db + 0.005, db - 0.07, 0.085], [ax + 0.17, ax + 0.1, 0.03]] : [[db + 0.005, db - 0.075, 0.08]],

@@ -269,7 +269,7 @@ vec4 liveryAt(vec3 p, vec3 n) {
   vec2 uv;
   if (vFace > 0.5 ? vFace > 1.5 : a.y > 0.62 && n.y > 0.0) uv = vec2(u, 0.25 + 0.25 * clamp((p.x + uBox.y) / (2.0 * uBox.y), 0.004, 0.996));
   else if (a.z > a.x * 1.35 && a.z > 0.5) {
-    float x = (p.x + uBox.y) / (2.0 * uBox.y);
+    float x = clamp((p.x + uBox.y) / (2.0 * uBox.y), 0.006, 0.994);
     uv = n.z < 0.0 ? vec2(0.5 * (1.0 - x), 0.25 * side) : vec2(0.5 + 0.5 * x, 0.25 * side);
   } else uv = p.x < 0.0 ? vec2(u, 0.5 + 0.25 * side) : vec2(1.0 - u, 0.75 + 0.25 * side);
   if (uv.x < 0.0 || uv.x > 1.0) return vec4(0.0);
@@ -463,7 +463,7 @@ export function patch<T extends Material>(m: T, o: PatchOptions = {}): T {
         `#include <metalnessmap_fragment>\n${o.mr ? 'metalnessFactor *= vMR.x;' : ''}\n${o.paint ? 'metalnessFactor *= 1.0 - decal;' : ''}\nmetalnessFactor = mix(metalnessFactor, 0.85, scuff);`,
       );
   };
-  m.customProgramCacheKey = () => `dmg13${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
+  m.customProgramCacheKey = () => `dmg14${o.glass ? 'g' : ''}${o.light ?? ''}${o.paint ? 'p' : ''}${o.mr ? 'm' : ''}${o.clear ? 'c' : ''}`;
   m.needsUpdate = true;
   return m;
 }
