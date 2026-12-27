@@ -400,6 +400,11 @@ export class CarBody {
 
   /** Kabina yon sirtidagi nuqta: [d, y] */
   glassAt(d: number, y: number): { p: V3; n: V3 } {
+    // Sirtdan yuqoriroq nuqta tom chetiga tushiriladi
+    for (let k = 0; k < 40; k++) { const hit = this.hitSide(d, y - k * 0.008); if (hit) return hit; }
+    return { p: [this.topW(d), y, this.z0 + d], n: [1, 0, 0] };
+  }
+  private hitSide(d: number, y: number): { p: V3; n: V3 } | null {
     const { pos, nor, index } = this.cabinFull;
     const z = this.z0 + d;
     for (let i = 0; i < index.length; i += 3) {
@@ -412,7 +417,7 @@ export class CarBody {
       const f = (arr: Float32Array) => [0, 1, 2].map((k) => arr[a + k] + (arr[b + k] - arr[a + k]) * v + (arr[c + k] - arr[a + k]) * w) as V3;
       return { p: f(pos), n: unit(f(nor)) };
     }
-    return { p: [this.topW(d), y, z], n: [1, 0, 0] };
+    return null;
   }
   private cabGrid: { p: V3[][]; n: V3[][]; ks: number[] } = { p: [], n: [], ks: [] };
   /** Kabina sirtidagi nuqta: k 0..3, r 0..1 */

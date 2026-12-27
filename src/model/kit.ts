@@ -165,7 +165,7 @@ export function hoodKit(b: Builder, h: Hull, id: KitId) {
   b.tube('paint', rim, 0.006, {}, 6);
 }
 
-export function archKit(b: Builder, h: Hull, id: KitId) {
+export function archKit(b: Builder, h: Hull, id: KitId, kind = id === 'b' ? 'plain' : 'paint') {
   if (id !== 'b' && id !== 'c') return;
   const { axleF, axleR, radius } = h.info;
   for (const front of [true, false]) {
@@ -199,7 +199,7 @@ export function archKit(b: Builder, h: Hull, id: KitId) {
           ? [P(R - 0.012, xi - 0.04), P(R - 0.014, X - 0.012), P(R - 0.004, X), P(R + 0.02, X - 0.002), P(R + 0.055, lerp(X, xo, 0.45)), P(R + wide, xo + 0.003), P(R + wide, xo - 0.02)]
           : [P(R - 0.012, xi - 0.05), P(R - 0.014, face - 0.006), P(R - 0.006, face), P(R + 0.075, face - 0.004), P(R + 0.083, face - 0.014), P(R + wide, xo + 0.003), P(R + wide, xo - 0.02)];
       });
-      b.loft(id === 'b' ? 'plain' : 'paint', s > 0 ? rows : rows.map((q) => [...q].reverse()), { color: '#121315', metal: 0.1, rough: 0.5 }, id === 'b' ? 40 : 28);
+      b.loft(kind, s > 0 ? rows : rows.map((q) => [...q].reverse()), { color: '#121315', metal: 0.1, rough: 0.5 }, id === 'b' ? 40 : 28);
       if (id === 'b') {
         for (let n = 1; n < pick.length - 1; n += 5) {
           const i = pick[n];

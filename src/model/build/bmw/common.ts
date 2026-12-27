@@ -111,7 +111,8 @@ export function dress(c: CarBody, o: Dress) {
   const m = A(0, 0.17);
   mirror(c, m[0], belt + 0.02, { arms: o.race, ...o.mirror });
   if (!o.noBoot) {
-    c.deckLine([[0, 0.09], [0.3, 0.11], [s.half[0][1] * 0.8, 0.34], [s.half[0][1] * 0.87, 0.7], [s.half[0][1] * 0.88, cab.front[0] + 0.05]], 0.006, C.gap);
+    if (s.nose.n > 4.4) { const w = s.half[0][1]; c.deckLine([[0, 0.05], [w * 0.8, 0.06], [w * 0.91, 0.1], [w * 0.92, 0.3], [w * 0.92, cab.front[0] + 0.05]], 0.006, C.gap); }
+    else c.deckLine([[0, 0.09], [0.3, 0.11], [s.half[0][1] * 0.8, 0.34], [s.half[0][1] * 0.87, 0.7], [s.half[0][1] * 0.88, cab.front[0] + 0.05]], 0.006, C.gap);
     c.deckLine([[s.half[0][1] * 0.76, cab.rear[0] - 0.12], [s.half[0][1] * 0.78, s.length - 0.4], [s.half[0][1] * 0.76, s.length - 0.05]], 0.006, C.gap);
   }
   roundel(c.solo, [0, c.deckAt(0, 0.11) + 0.002, c.z0 + 0.105], [0, 0.75, -0.6], 0.038);

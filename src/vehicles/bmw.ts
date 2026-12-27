@@ -126,4 +126,32 @@ export const BMW: VehicleSpec[] = [
     frontWeight: 0.53, cdA: 0.73, downforce: 0.3, grip: 1.17, springHz: 1.95, color: '#4fa3dd', paint: 'chameleon', wing: true, doors: [-0.16, 0.11],
     factory: { color2: '#7a3fd0', rideHeight: -2, camber: -2 },
   }),
+  car({
+    id: 'm3e30', model: 'M3 E30', engine: 'S14 R4 2.3 atmosfera', style: 'coupe', mass: 1200, power: 200, idle: 900, redline: 7250,
+    gears: [3.72, 2.4, 1.77, 1.26, 1.0], final: 3.25, shiftTime: 0.18, drive: 'RWD', topSpeed: 235, cylinders: 4,
+    length: 4.35, width: 1.75, height: 1.37, wheelbase: 2.56, axleZ: -1.435, track: 1.61, wheelRadius: 0.308,
+    frontWeight: 0.52, cdA: 0.66, downforce: 0.2, grip: 1.08, springHz: 2.0, color: '#e9e8e3', paint: 'gloss', wing: true, doors: [-0.17, 0.1],
+    factory: { camber: -2.5, rideHeight: -2 },
+  }),
+  car({
+    id: 'm5e34', model: 'M5 E34', engine: 'S38 R6 3.6 atmosfera', style: 'sedan', mass: 1670, power: 315, idle: 850, redline: 7200,
+    gears: [3.51, 2.08, 1.35, 1.0, 0.81], final: 3.91, shiftTime: 0.2, drive: 'RWD', topSpeed: 255, cylinders: 6,
+    length: 4.72, width: 1.75, height: 1.39, wheelbase: 2.76, axleZ: -1.52, track: 1.55, wheelRadius: 0.325,
+    frontWeight: 0.52, cdA: 0.68, downforce: 0.05, grip: 1.04, springHz: 1.8, color: '#123f9b', paint: 'gloss', doors: [-0.17, 0.03, 0.2],
+    factory: { rideHeight: -5, camber: -2 },
+  }),
+  car({
+    id: 'e38', model: '7-seriya E38', engine: 'M62 V8 4.4 atmosfera', style: 'sedan', mass: 1850, power: 286, idle: 650, redline: 6200,
+    gears: [3.55, 2.24, 1.55, 1.0, 0.79], final: 3.46, shiftTime: 0.24, drive: 'RWD', topSpeed: 250, cylinders: 8,
+    length: 4.98, width: 1.95, height: 1.44, wheelbase: 2.93, axleZ: -1.61, track: 1.77, wheelRadius: 0.348,
+    frontWeight: 0.51, cdA: 0.72, downforce: 0.2, grip: 1.06, springHz: 1.7, color: '#123524', paint: 'metallic', wing: true, doors: [-0.17, 0.03, 0.2],
+    factory: { rideHeight: -7, camber: -4 },
+  }),
+  car({
+    id: 'csl_e9', model: '3.0 CSL E9', engine: 'M49 R6 3.5 atmosfera, poyga', style: 'coupe', mass: 1060, power: 400, idle: 1200, redline: 8000,
+    gears: [2.6, 1.8, 1.4, 1.15, 1.0], final: 3.7, shiftTime: 0.16, drive: 'RWD', topSpeed: 275, cylinders: 6,
+    length: 4.63, width: 1.85, height: 1.37, wheelbase: 2.63, axleZ: -1.435, track: 1.63, wheelRadius: 0.322,
+    frontWeight: 0.51, cdA: 0.72, downforce: 0.8, grip: 1.24, springHz: 2.2, color: '#ecebe6', paint: 'gloss', wing: true, doors: [-0.14, 0.1],
+    factory: { camber: -2 },
+  }),
 ];
