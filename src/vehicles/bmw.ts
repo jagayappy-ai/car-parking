@@ -112,4 +112,18 @@ export const BMW: VehicleSpec[] = [
     frontWeight: 0.52, cdA: 0.7, downforce: 0.25, grip: 1.18, springHz: 2.1, color: '#6a21a6', paint: 'metallic', wing: true, doors: [-0.17, 0.1],
     factory: { rideHeight: -1, camber: -1.5 },
   }),
+  car({
+    id: 'm4f82', model: 'M4 F82', engine: 'S55 R6 3.0 biturbo', style: 'coupe', mass: 1530, power: 431, turbo: true, idle: 750, redline: 7600,
+    gears: [4.81, 2.59, 1.7, 1.28, 1.0, 0.84, 0.67], final: 3.46, shiftTime: 0.1, drive: 'RWD', topSpeed: 280, cylinders: 6,
+    length: 4.67, width: 1.9, height: 1.38, wheelbase: 2.81, axleZ: -1.495, track: 1.68, wheelRadius: 0.342,
+    frontWeight: 0.52, cdA: 0.7, downforce: 0.4, grip: 1.17, springHz: 2.1, color: '#5f9fc4', paint: 'satin', wing: true, doors: [-0.17, 0.1],
+    factory: { headColor: '#ffc62e', caliper: '#27608a' },
+  }),
+  car({
+    id: 'm6f13', model: 'M6 F13 Widebody', engine: 'S63 V8 4.4 biturbo', style: 'coupe', mass: 1850, power: 560, turbo: true, idle: 700, redline: 7200,
+    gears: [4.81, 2.59, 1.7, 1.28, 1.0, 0.84, 0.67], final: 3.15, shiftTime: 0.1, drive: 'RWD', topSpeed: 305, cylinders: 8,
+    length: 4.9, width: 1.98, height: 1.37, wheelbase: 2.85, axleZ: -1.53, track: 1.79, wheelRadius: 0.35,
+    frontWeight: 0.53, cdA: 0.73, downforce: 0.3, grip: 1.17, springHz: 1.95, color: '#4fa3dd', paint: 'chameleon', wing: true, doors: [-0.16, 0.11],
+    factory: { color2: '#7a3fd0', rideHeight: -2, camber: -2 },
+  }),
 ];
