@@ -91,4 +91,25 @@ export const BMW: VehicleSpec[] = [
     frontWeight: 0.54, cdA: 0.72, downforce: 0.4, grip: 1.2, springHz: 2.0, color: '#8d9196', paint: 'metallic', wing: true, doors: [-0.17, 0.11],
     factory: { caliper: '#27608a' },
   }),
+  car({
+    id: 'm2f87', model: 'M2 F87 Widebody', engine: 'N55 R6 3.0 turbo', style: 'coupe', mass: 1495, power: 370, turbo: true, idle: 750, redline: 7000,
+    gears: [4.11, 2.32, 1.54, 1.18, 1.0, 0.85], final: 3.46, shiftTime: 0.13, drive: 'RWD', topSpeed: 270, cylinders: 6,
+    length: 4.47, width: 1.9, height: 1.41, wheelbase: 2.69, axleZ: -1.415, wheelRadius: 0.335, track: 1.72,
+    frontWeight: 0.52, cdA: 0.7, downforce: 0.25, grip: 1.15, springHz: 2.1, color: '#e6e7e6', paint: 'gloss', wing: true, doors: [-0.17, 0.1],
+    factory: { rideHeight: -1 },
+  }),
+  car({
+    id: 'm2turbo', model: 'M2 F87 Turbo', engine: 'R6 3.0, bitta ulkan turbina', style: 'coupe', mass: 1480, power: 700, turbo: true, idle: 750, redline: 7600,
+    gears: [4.11, 2.32, 1.54, 1.18, 1.0, 0.85], final: 3.46, shiftTime: 0.13, drive: 'RWD', topSpeed: 300, cylinders: 6,
+    length: 4.47, width: 1.9, height: 1.41, wheelbase: 2.69, axleZ: -1.415, wheelRadius: 0.335, track: 1.72,
+    frontWeight: 0.52, cdA: 0.7, downforce: 0.25, grip: 1.16, springHz: 2.1, color: '#6b6d58', paint: 'metallic', wing: true, doors: [-0.17, 0.1],
+    factory: { camber: -6, rideHeight: -3 },
+  }),
+  car({
+    id: 'm2g87', model: 'M2 G87 Widebody', engine: 'S58 R6 3.0 biturbo', style: 'coupe', mass: 1700, power: 480, turbo: true, idle: 750, redline: 7200,
+    gears: [4.11, 2.32, 1.54, 1.18, 1.0, 0.85], final: 3.46, shiftTime: 0.13, drive: 'RWD', topSpeed: 285, cylinders: 6,
+    length: 4.58, width: 1.96, height: 1.4, wheelbase: 2.75, axleZ: -1.46, wheelRadius: 0.345, track: 1.72,
+    frontWeight: 0.52, cdA: 0.7, downforce: 0.25, grip: 1.18, springHz: 2.1, color: '#6a21a6', paint: 'metallic', wing: true, doors: [-0.17, 0.1],
+    factory: { rideHeight: -1, camber: -1.5 },
+  }),
 ];

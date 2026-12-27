@@ -83,10 +83,10 @@ Asl fayllar public/models/original/ da, o'yin ishlatadigani public/models/<id>.g
 
 ## 3. 27 ta yangi mashina
 - [x] 1 M3 GTR E46 (avval shu, 3 marta solishtirib tuzatish)
-- [x] 2 M4 GT3  - [ ] 3 M2 G87  - [x] 4 M8 GTE qizil  - [ ] 5 3.0 CSL Hommage  - [ ] 6 M3 E30
-- [x] 7 M8 F92 wb  - [ ] 8 i8  - [ ] 9 M6 F13  - [ ] 10 M2 F87 oq  - [ ] 11 M1 Procar
+- [x] 2 M4 GT3  - [x] 3 M2 G87  - [x] 4 M8 GTE qizil  - [ ] 5 3.0 CSL Hommage  - [ ] 6 M3 E30
+- [x] 7 M8 F92 wb  - [ ] 8 i8  - [ ] 9 M6 F13  - [x] 10 M2 F87 oq  - [ ] 11 M1 Procar
 - [ ] 12 Z4 GT3  - [ ] 13 E38  - [ ] 14 M4 F82  - [x] 15 M3 G80  - [x] 16 M4 G82 xrom
-- [x] 17 M8 Competition  - [ ] 18 M2 F87 turbo  - [x] 19 M4 G82 yashil  - [x] 20 M3 E46 wb
+- [x] 17 M8 Competition  - [x] 18 M2 F87 turbo  - [x] 19 M4 G82 yashil  - [x] 20 M3 E46 wb
 - [x] 21 M8 GTE qora  - [ ] 22 M3 E92  - [ ] 23 M5 G90  - [ ] 24 M5 E34  - [ ] 25 3.0 CSL E9
 - [ ] 26 M Hybrid V8  - [ ] 27 X6 E71
 - [ ] public/models/<id>.glb avtomatik ulanadi, LOD, faqat tanlanganda yuklanadi
