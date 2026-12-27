@@ -1,0 +1,121 @@
+/* Katalog: iliq to'q fon, bitta urg'u rangi (pishgan g'isht), sokin kartalar */
+.hub { --bg: #1d1814; --card: #28221c; --line: #41372d; --text: #efe6d8; --soft: #ab9d8a; --hot: #d9694a; position: absolute; inset: 0; overflow-y: auto; background: var(--bg); color: var(--text); padding: 2.6rem clamp(1.6rem, 6vw, 7rem) 1.6rem; display: flex; flex-direction: column; gap: 1.8rem; user-select: none; }
+.hub header { display: flex; align-items: center; gap: 2.4rem; flex-wrap: wrap; }
+.hub h1 { font-size: 2.7rem; text-transform: none; letter-spacing: 0; }
+.hub nav { display: flex; gap: 1.5rem; flex: 1; }
+.hub nav button { padding: 0.35rem 0; color: var(--soft); font-size: 1.08rem; border-bottom: 2px solid transparent; }
+.hub nav button:hover { color: var(--text); }
+.hub nav button.on { color: var(--text); border-color: var(--hot); }
+.hub input[type='search'] { width: 15rem; padding: 0.6rem 0.2rem; background: none; border: 0; border-bottom: 1px solid var(--line); font-size: 1rem; user-select: text; }
+.hub input[type='search']:focus { outline: 0; border-color: var(--hot); }
+.hub ::placeholder { color: #857868; }
+.recent { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.recent h2 { font: 400 1rem 'Saira S', sans-serif; color: var(--soft); text-transform: none; margin-right: 0.4rem; }
+.recent a { display: flex; align-items: center; gap: 0.7rem; padding-right: 1rem; background: var(--card); color: var(--text); text-decoration: none; border-radius: 4px; overflow: hidden; font-size: 0.98rem; }
+.recent a:hover { background: #332b23; }
+.recent img { width: 4.6rem; height: 2.6rem; object-fit: cover; display: block; background: var(--line); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1.6rem; }
+.game { display: block; color: var(--text); text-decoration: none; }
+.game .art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 5px; background: var(--card); }
+.game .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.game .art i { position: absolute; inset: 0; background-size: 1200% 100%; opacity: 0; }
+.game:hover .art i, .game:focus-visible .art i { opacity: 1; animation: kadr 1.7s steps(12) infinite; }
+@keyframes kadr { to { background-position-x: 109.09%; } }
+.game .line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.75rem; gap: 1rem; }
+.game b { font-weight: 600; font-size: 1.22rem; }
+.game:hover b { color: var(--hot); }
+.game small { color: var(--soft); font-size: 0.92rem; }
+.game.soon { opacity: 0.5; }
+.hub .none { color: var(--soft); }
+.hub footer { margin-top: auto; color: var(--soft); font-size: 0.95rem; }
+
+.hub.page { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto 1fr; gap: 1.4rem 4rem; align-content: start; }
+.page .back { grid-column: 1 / -1; color: var(--soft); text-decoration: none; justify-self: start; }
+.page .back::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.6rem; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.page .back:hover { color: var(--text); }
+.page .left p { color: var(--soft); font-size: 1.12rem; line-height: 1.5; max-width: 34rem; }
+.page .poster { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: var(--card); display: block; }
+.page h1 { margin: 1.3rem 0 0.7rem; }
+.page .right { display: flex; flex-direction: column; gap: 1.2rem; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 4px; }
+.seg button { flex: 1; padding: 0.7rem; color: var(--soft); }
+.seg button.on { background: var(--text); color: var(--bg); }
+.join-box { display: flex; gap: 1.5rem; align-items: center; }
+.join-box svg { width: 11.5rem; height: 11.5rem; border-radius: 4px; flex: none; }
+.join-box small { display: block; color: var(--soft); font-size: 0.95rem; line-height: 1.4; }
+.room-code { display: block; font: 800 4rem/1.1 'Saira C', sans-serif; letter-spacing: 0.08em; }
+.seats { list-style: none; display: flex; gap: 0.8rem; }
+.seats li { flex: 1; padding: 0.7rem 0.9rem; background: var(--card); color: var(--soft); border-left: 4px solid var(--line); }
+.seats li.on { color: var(--text); border-color: var(--c); }
+.go { padding: 1rem; background: var(--hot); color: #21110b; font-weight: 600; font-size: 1.25rem; border-radius: 4px; }
+.go:hover { background: #e57b5c; }
+.page table { border-collapse: collapse; color: var(--soft); font-size: 0.98rem; }
+.page td { padding: 0.28rem 0.9rem 0.28rem 0; }
+.page td:last-child { width: 100%; }
+kbd { font: 600 0.9rem 'Saira S', sans-serif; color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 0.1rem 0.5rem; white-space: nowrap; }
+.to-hub { position: absolute; left: 47%; bottom: 3.6rem; transform: translateX(-50%); z-index: 6; color: #ece7db; background: #2a2823; padding: 0.55rem 1.1rem; text-decoration: none; font-size: 0.95rem; }
+.to-hub:hover { color: #ece7db; }
+
+/* O'yin ekrani. Har o'yinning pauza oynasi o'z ranglarida */
+.stage { position: absolute; inset: 0; background: #0d0b0a; overflow: hidden; --box: #2b2320; --ink: #f2e6d2; --hot: #d9694a; --hot-ink: #21110b; }
+.stage.laylak { --box: #f3ead7; --ink: #3a3340; --hot: #c8553d; --hot-ink: #fff6e6; }
+.stage.futbol { --box: #14251f; --ink: #eef2ea; --hot: #e9e4d2; --hot-ink: #14251f; }
+.game-root, .game-root > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .note { position: absolute; inset: 0; display: grid; place-items: center; color: #ab9d8a; }
+.veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); }
+.sheet-box { width: min(24rem, 90vw); padding: 2rem; background: var(--box); color: var(--ink); display: flex; flex-direction: column; gap: 0.6rem; }
+.stage.bozor .sheet-box { border: 4px solid #e8b04a; box-shadow: 0 0 0 4px #17100d; }
+.stage.laylak .sheet-box { clip-path: polygon(0 2%, 98% 0, 100% 97%, 2% 100%); padding: 2.6rem 2.4rem; }
+.stage.futbol .sheet-box { border-top: 5px solid #d8b44a; }
+.sheet-box h2 { margin-bottom: 0.6rem; text-transform: none; }
+.sheet-box p { line-height: 1.45; margin-bottom: 0.5rem; }
+.sheet-box button { padding: 0.8rem 1rem; text-align: left; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.sheet-box button:hover { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.sheet-box button.main { background: var(--hot); color: var(--hot-ink); font-weight: 600; }
+.volumes { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
+.volumes label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: 1rem; font-size: 0.95rem; }
+.volumes input { accent-color: var(--hot); width: 100%; }
+
+/* Telefon */
+.remote { position: fixed; inset: 0; background: #1d1814; color: #efe6d8; font-size: 16px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); display: flex; flex-direction: column; --c: #d9694a; }
+.remote header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; height: 50px; flex: none; z-index: 2; }
+.remote header b { flex: 1; font-weight: 400; color: #ab9d8a; }
+.remote header button { height: 34px; padding: 0 16px; background: #332b23; border-radius: 4px; }
+.remote header button:active { background: #51453a; }
+.remote .who { background: var(--c); color: #1a120e; font-weight: 600; padding: 5px 12px; border-radius: 4px; }
+.remote .mid { flex: 1; margin: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 16px; font-size: 19px; }
+.remote .mid small { color: #ab9d8a; font-size: 14px; }
+.remote .room-code { font-size: 64px; }
+.remote .big { background: var(--c); color: #1a120e; font-weight: 600; font-size: 20px; padding: 14px 34px; border-radius: 5px; }
+.remote .big:active { filter: brightness(1.15); }
+.remote input { font-size: 38px; letter-spacing: 0.25em; text-align: center; width: 220px; padding: 8px; background: #28221c; border: 1px solid #41372d; border-radius: 5px; }
+.stick { position: absolute; left: 0; top: 50px; bottom: 0; width: 45%; touch-action: none; }
+.stick > div { position: absolute; left: 50%; top: 55%; width: 46vh; height: 46vh; margin: -23vh; border: 2px solid #41372d; border-radius: 50%; pointer-events: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 21vh; height: 21vh; margin: -10.5vh; border-radius: 50%; background: var(--c); }
+.buttons { position: absolute; right: env(safe-area-inset-right); top: 50px; bottom: 0; width: 55%; touch-action: none; }
+.buttons span { position: absolute; display: grid; place-items: center; text-align: center; border-radius: 50%; background: #332b23; border: 2px solid #51453a; font-weight: 600; font-size: clamp(11px, 4.1vh, 18px); line-height: 1.12; padding: 4px; pointer-events: none; }
+.buttons span.on { background: var(--c); border-color: var(--c); color: #1a120e; transform: scale(0.95); }
+.phone-panel { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.phone-panel h2 { font-size: 24px; text-transform: none; }
+.phone-panel p { color: #ab9d8a; }
+.phone-panel .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 18px; }
+.phone-panel .rows > div { display: grid; grid-template-columns: 1fr 44px minmax(110px, 1.3fr) 44px; align-items: center; gap: 4px; }
+.phone-panel .rows span { color: #ab9d8a; font-size: 14px; }
+.phone-panel .rows b { text-align: center; font-weight: 600; font-size: 15px; }
+.phone-panel .rows button { height: 42px; background: #332b23; border-radius: 4px; }
+.phone-panel .rows i { display: inline-block; width: 11px; height: 11px; border: solid; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.phone-panel .rows i.r { transform: rotate(-135deg); }
+.phone-panel .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-panel .acts button { flex: 1 1 140px; padding: 14px; background: #332b23; border-radius: 5px; font-weight: 600; }
+.phone-panel .acts .main { background: var(--c); color: #1a120e; }
+.phone-panel button:active { filter: brightness(1.3); }
+.lobby-body { flex: 1; min-height: 0; display: flex; align-items: center; }
+.lobby-body > .phone-panel { max-height: 100%; }
+.wait { padding: 16px 28px; display: grid; gap: 10px; }
+.wait p { color: #ab9d8a; }
+.turn { display: none; }
+@media (orientation: portrait) {
+  .remote.pad .turn { display: grid; place-items: center; position: absolute; inset: 50px 0 0; background: #1d1814; font-size: 20px; }
+  .lobby-body { flex-direction: column; align-items: stretch; }
+}
+.sheet-box, .hub { --accent: var(--hot); }

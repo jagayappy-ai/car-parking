@@ -14,7 +14,7 @@ type Controls = { steer: number; gas: number; brake: number; hand: 0 | 1; horn: 
 const STATUS: Record<ClientStatus, string> = { connecting: 'Ulanmoqda…', linked: 'Ulandi', retry: 'Qayta ulanmoqda…' };
 const SOUND_KEY = 'pult-ovoz';
 
-function Drive({ code, player }: { code: string; player: number }) {
+export function Drive({ code, player }: { code: string; player: number }) {
   const [status, setStatus] = useState<ClientStatus>('connecting');
   const [host, setHost] = useState<HostState>();
   const [sensor, setSensor] = useState(true);
