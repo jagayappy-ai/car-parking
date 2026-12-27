@@ -8,3 +8,4 @@
 
 Sinov: dev server 4391, skriptlar scratchpad'da (hub.mjs <oyin> 2 telefon oqimi, bz.mjs bot).
 Karta rasmlari: public/oyinlar/<id>.webp va <id>-kadr.webp (12 kadr), o'yinning o'zidan olinadi.
+- [x] F. Har o'yinchiga alohida QR (/telefon?x=KOD&o=1|2), chipta ko'rinishidagi o'yin sahifasi, games.ts dagi options orqali sozlamalar, Minora 4-bosqichi botda to'liq o'tildi, ovoz signali o'lchandi
