@@ -40,6 +40,20 @@ function Drive({ code, player }: { code: string; player: number }) {
     client.current?.send({ t: 'in', n: ++seq.current, s: c.steer, g: c.gas, b: c.brake, h: c.hand, k: c.horn });
   };
   const command = (c: PultCommand) => client.current?.send({ t: 'cmd', c });
+  // Aloqa zaif bo'lsa buyruq yo'qolishi mumkin: noutbuk mashina tuzalganini tasdiqlaguncha qayta yuboriladi
+  const [fixing, setFixing] = useState(false);
+  const damaged = !!host?.damaged;
+  useEffect(() => {
+    if (!fixing) return;
+    if (!damaged) return setFixing(false);
+    command('repair');
+    const again = setInterval(() => command('repair'), 600);
+    const stop = setTimeout(() => setFixing(false), 15000);
+    return () => {
+      clearInterval(again);
+      clearTimeout(stop);
+    };
+  }, [fixing, damaged]);
   const input = <K extends keyof Controls>(key: K, value: Controls[K]) => {
     controls.current[key] = value;
     sendInput(); // bosilishi bilan darhol
@@ -158,7 +172,7 @@ function Drive({ code, player }: { code: string; player: number }) {
         </button>
         <button onClick={() => command('door')}><span>Eshik</span></button>
         <button onClick={() => command('camera')}><span>Kamera</span></button>
-        {host?.damaged && <button className="fix" onClick={() => command('repair')}><span>Ta’mirlash</span></button>}
+        {host?.damaged && <button className="fix" onClick={() => setFixing(true)}><span>{fixing ? 'Tuzatilyapti' : 'Ta’mirlash'}</span></button>}
         <button onClick={toggleSound}><span>{sound ? 'Ovoz bor' : 'Ovozsiz'}</span></button>
         <button onClick={() => (tilt.current.zero = tilt.current.angle)}><span>To‘g‘rilash</span></button>
         <button onClick={() => command('pause')}><span>Pauza</span></button>
@@ -220,7 +234,7 @@ function Drive({ code, player }: { code: string; player: number }) {
         <div className="notice">
           <b>Pauza</b>
           <button className="cut" onClick={() => command('pause')}>Davom etish</button>
-          {host.damaged && <button className="cut ghost" onClick={() => command('repair')}>Ta’mirlash</button>}
+          {host.damaged && <button className="cut ghost" onClick={() => setFixing(true)}>{fixing ? 'Tuzatilyapti' : 'Ta’mirlash'}</button>}
           <button className="cut ghost" onClick={() => command('reset')}>Mashinani tiklash</button>
           <button className="cut ghost" onClick={() => command('garage')}>Garajga qaytish</button>
         </div>
