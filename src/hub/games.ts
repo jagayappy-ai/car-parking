@@ -53,7 +53,7 @@ export const GAMES: Game[] = [
     id: 'laylak-uyi', name: 'Laylak uyi', category: 'Sarguzasht', image: 'laylak-uyi', players: 2, pad: 'laylak',
     about: 'Bahor yaqin. Yosh laylak cho‘p, latta va ip yig‘ib, minora tepasiga uya quradi.',
     controls: [['F', 'J', 'Sakrash, havoda ushlab tursa suzadi'], ['G', 'K', 'Cho‘qish, arqon tortish']],
-    soon: true,
+    load: () => import('../oyinlar/laylak'),
   },
   {
     id: 'vodiy-futbol', name: 'Vodiy Futbol', category: 'Sport', image: 'vodiy-futbol', players: 2, pad: 'futbol',

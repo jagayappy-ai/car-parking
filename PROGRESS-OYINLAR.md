@@ -2,7 +2,7 @@
 
 - [x] A. Katalog, xona, QR, pult: src/hub/ (games.ts ro'yxat, room.ts xona, pads.ts boshqaruv, Hub.tsx noutbuk, Phone.tsx telefon, sound.ts ovoz). Telefon manzili /telefon?x=KOD, Drift /drift
 - [x] B. Bozor jangi: src/oyinlar/bozor/ (rasm.ts rasmlar, index.ts o'yin). public/bozor/ papkasi yo'q edi, qahramonlar kod bilan chizildi
-- [ ] C. Laylak uyi
+- [x] C. Laylak uyi: src/oyinlar/laylak/ (bosqich.ts bosqichlar, index.ts o‘yin). 4 bosqich botda sinaldi
 - [ ] D. Vodiy Futbol
 - [ ] E. Sayqal, sayt tekshiruvi
 
