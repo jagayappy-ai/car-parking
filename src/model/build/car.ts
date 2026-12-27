@@ -214,7 +214,7 @@ export class CarBody {
       if (!f.out) return;
       const r = Math.hypot(d - a, (y - s.radius - (s.archLift ?? 0)) * 1.0) - s.arch[i];
       const soft = 1 - smooth(0, f.ring, r);
-      const hard = 1 - smooth(f.ring * 0.78, f.ring, r);
+      const hard = 1 - smooth(f.ring * 0.55, f.ring, r);
       out = Math.max(out, f.out * lerp(soft, hard, f.box ?? 0));
     });
     return out;

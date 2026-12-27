@@ -63,4 +63,32 @@ export const BMW: VehicleSpec[] = [
     frontWeight: 0.53, cdA: 0.74, downforce: 0.45, grip: 1.2, springHz: 2.1, color: '#a7abb0', paint: 'metallic', wing: true, doors: [-0.17, 0.03, 0.2],
     factory: { headColor: '#ff8a2a', caliper: '#c23b2c' },
   }),
+  car({
+    id: 'm8gte', model: 'M8 GTE', engine: 'P63 V8 4.0 biturbo, poyga', style: 'coupe', mass: 1250, power: 600, turbo: true, idle: 1300, redline: 7000,
+    gears: [2.75, 2.0, 1.58, 1.3, 1.1, 0.95], final: 3.5, shiftTime: 0.05, drive: 'RWD', topSpeed: 300, cylinders: 8,
+    length: 4.98, width: 2.05, height: 1.21, wheelbase: 2.88, axleZ: -1.55, track: 1.77, wheelRadius: 0.345,
+    frontWeight: 0.49, cdA: 0.82, downforce: 2.1, grip: 1.47, springHz: 2.9, color: '#7c0f17', paint: 'gloss', wing: true, doors: [-0.15, 0.1],
+    factory: { camber: -2.5, caliper: '#17181a' },
+  }),
+  car({
+    id: 'm8gteblack', model: 'M8 GTE Black', engine: 'P63 V8 4.0 biturbo, poyga', style: 'coupe', mass: 1250, power: 600, turbo: true, idle: 1300, redline: 7000,
+    gears: [2.75, 2.0, 1.58, 1.3, 1.1, 0.95], final: 3.5, shiftTime: 0.05, drive: 'RWD', topSpeed: 300, cylinders: 8,
+    length: 4.98, width: 2.05, height: 1.21, wheelbase: 2.88, axleZ: -1.55, track: 1.77, wheelRadius: 0.345,
+    frontWeight: 0.49, cdA: 0.82, downforce: 2.1, grip: 1.47, springHz: 2.9, color: '#0c0d0f', paint: 'gloss', wing: true, doors: [-0.15, 0.1],
+    factory: { camber: -2.5, caliper: '#17181a' },
+  }),
+  car({
+    id: 'm8wb', model: 'M8 F92 Widebody', engine: 'S63 V8 4.4 biturbo', style: 'coupe', mass: 1885, power: 625, turbo: true, idle: 700, redline: 7200,
+    gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.15, shiftTime: 0.1, drive: 'AWD', topSpeed: 305, cylinders: 8,
+    length: 4.87, width: 1.93, height: 1.36, wheelbase: 2.83, axleZ: -1.545, track: 1.72, wheelRadius: 0.352,
+    frontWeight: 0.54, cdA: 0.72, downforce: 0.4, grip: 1.2, springHz: 2.0, color: '#124a9c', paint: 'metallic', wing: true, doors: [-0.17, 0.11],
+    factory: { camber: -1.5, rideHeight: -1 },
+  }),
+  car({
+    id: 'm8comp', model: 'M8 Competition', engine: 'S63 V8 4.4 biturbo', style: 'coupe', mass: 1885, power: 625, turbo: true, idle: 700, redline: 7200,
+    gears: [5.0, 3.2, 2.14, 1.72, 1.31, 1.0, 0.82, 0.64], final: 3.15, shiftTime: 0.1, drive: 'AWD', topSpeed: 305, cylinders: 8,
+    length: 4.87, width: 1.93, height: 1.36, wheelbase: 2.83, axleZ: -1.545, track: 1.72, wheelRadius: 0.352,
+    frontWeight: 0.54, cdA: 0.72, downforce: 0.4, grip: 1.2, springHz: 2.0, color: '#8d9196', paint: 'metallic', wing: true, doors: [-0.17, 0.11],
+    factory: { caliper: '#27608a' },
+  }),
 ];
